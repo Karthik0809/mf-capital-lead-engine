@@ -229,3 +229,23 @@ table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
 .step-chip.cur { background: var(--ink); color: white; }
 
 pre.sheet { white-space: pre-wrap; font-family: var(--mono); font-size: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 0; }
+
+/* ---------- page grids ---------- */
+.convo-grid { grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 0; }
+.inbox-grid { grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
+
+/* ---------- mobile ---------- */
+@media (max-width: 860px) {
+  .side { padding: 12px; gap: 0; }
+  .brand { padding: 0 4px 10px; }
+  .nav { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 4px; scrollbar-width: none; }
+  .nav a { white-space: nowrap; padding: 7px 10px; font-size: 13px; }
+  .nav-sec, .side-foot { display: none; }
+  .page-head { flex-direction: column; align-items: stretch; }
+  .page-head .row { flex-wrap: wrap; }
+  .page-head h1 { font-size: 21px; }
+  .card-b, .card .t { overflow-x: auto; }
+  .funnel-row { grid-template-columns: 110px 1fr 48px; }
+  .bubble { max-width: 88%; }
+  .convo-grid, .inbox-grid { grid-template-columns: 1fr; }
+}

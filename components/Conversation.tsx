@@ -70,7 +70,7 @@ export function Conversation({ detail, onChange, height = 520 }: { detail: any; 
   }
 
   return (
-    <div className="grid" style={{ gridTemplateColumns: 'minmax(0,1.5fr) minmax(260px,1fr)', gap: 0 }}>
+    <div className="grid convo-grid">
       <div style={{ borderRight: '1px solid var(--line)', display: 'flex', flexDirection: 'column' }}>
         <div className="chat" ref={box} style={{ height }}>
           {msgs.length === 0 && <div className="muted small" style={{ textAlign: 'center', marginTop: 40 }}>No messages yet. Type as the seller below to start the AI qualification flow.</div>}

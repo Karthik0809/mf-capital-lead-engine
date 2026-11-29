@@ -35,7 +35,7 @@ function Inbox() {
         sub="Agent 3 answers every reply within seconds, asks one question at a time, stops at any sign of disinterest, escalates to Reed when a seller is upset, and books Reed's calendar for HOT sellers. You play the seller."
         right={<button className="btn teal" onClick={newLead}>＋ New inbound Meta lead</button>}
       />
-      <div className="grid" style={{ gridTemplateColumns: '320px minmax(0,1fr)', alignItems: 'start' }}>
+      <div className="grid inbox-grid">
         <Card bodyClass="">
           <div className="row wrap" style={{ padding: 10, gap: 4, borderBottom: '1px solid var(--line)' }}>
             {['all', 'open', 'hot', 'stopped'].map((f) => <button key={f} className={`btn sm ${filter === f ? 'primary' : ''}`} onClick={() => setFilter(f)}>{f}</button>)}
