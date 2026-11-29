@@ -10,8 +10,15 @@ import { ago, Badge, Card, Checks, dt, label, ListBadge, Loading, money, PageHea
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export default function LeadDetail() {
   const { id } = useParams<{ id: string }>();
-  const { data, reload } = useApi<any>(`/api/leads/${id}`);
+  const { data, reload, error } = useApi<any>(`/api/leads/${id}`);
   const [tab, setTab] = useState<'overview' | 'compliance' | 'conversation' | 'offer' | 'provenance'>('overview');
+  if (error)
+    return (
+      <Card title="Lead not found">
+        <div className="small muted">This lead isn&apos;t in the current demo store. The prototype keeps data in memory per server instance and reseeds on a cold start (set DATABASE_URL for persistence).</div>
+        <div style={{ marginTop: 10 }}><Link className="btn" href="/leads">Back to leads</Link></div>
+      </Card>
+    );
   if (!data) return <Loading h={400} />;
   const l = data.lead;
   const stackedLists = [...new Set(l.signals.map((s: any) => s.listType))] as string[];

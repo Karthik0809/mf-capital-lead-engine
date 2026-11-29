@@ -16,6 +16,15 @@ function Inbox() {
   const [filter, setFilter] = useState('all');
 
   useEffect(() => {
+    // The demo store is per server instance; if a lead vanished after a cold start, fall back to the list.
+    if (detail.error && sel) {
+      toast('That conversation was reset (demo server restarted). Showing current conversations.');
+      setSel(null);
+      list.reload();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail.error]);
+  useEffect(() => {
     if (!sel && list.data?.length) setSel((list.data.find((c) => c.status === 'conversing') ?? list.data[0]).id);
   }, [list.data, sel]);
 

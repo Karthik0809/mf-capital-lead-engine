@@ -9,7 +9,7 @@ import { localTime } from '../geo';
 import type { Store } from '../store';
 import { firstName, merge } from '../templates';
 import type { Lead, Message, QualAnswers, Qualification, Settings, Task } from '../types';
-import { money } from '../util';
+import { money, rng } from '../util';
 import { claudeEnabled, extractClaude } from './claude';
 import { detectIntent, extractRules, STEP_KEYS, type StepKey } from './nlu';
 
@@ -370,7 +370,9 @@ export async function createMetaLead(s: Store, when = new Date(), name?: string)
   const { leadFromParcel } = await import('../pipeline/match');
   const existing = new Set((await s.all<Lead>('leads')).map((l) => l.parcelId));
   const pool = taxRoll().filter((p) => p.propertyType === 'SFR' && !existing.has(p.parcelId) && p.justValue <= 380000 && p.justValue >= 90000);
-  const p = pool[Math.floor(Math.random() * pool.length)];
+  // Seeded leads are picked deterministically so every server instance rebuilds the same world.
+  const rand = name ? rng(`meta:${name}`).next : Math.random;
+  const p = pool[Math.floor(rand() * pool.length)];
   const lead = leadFromParcel(p, { id: 'meta', sourceId: 'meta_lead_form', county: p.county, state: 'FL', listType: 'preforeclosure', pulledAt: when.toISOString(), caseNumber: '', filingDate: '', rawAddress: '', rawOwner: '' } as never, when.toISOString());
   lead.firstTouch = { sourceId: 'meta_lead_form', listType: 'preforeclosure', at: when.toISOString(), channel: 'meta_ads', sourcePartner: 'Reed' };
   if (name) lead.ownerName = name;
@@ -378,6 +380,6 @@ export async function createMetaLead(s: Store, when = new Date(), name?: string)
   lead.score = { total: 0, parts: [{ factor: 'Inbound (Meta lead form)', points: 0, note: 'Scored by conversation, not by list' }], flags: ['inbound'] };
   lead.contact = { name: lead.ownerName, role: 'owner', phones: [], emails: [], mailingAddress: lead.mailingAddress, timezone: 'America/New_York' };
   await s.put('leads', lead);
-  const phone = `+1904555${String(100 + Math.floor(Math.random() * 99)).padStart(4, '0')}`;
+  const phone = `+1904555${String(100 + Math.floor(rand() * 99)).padStart(4, '0')}`;
   return inboundLeadForm(s, lead.id, phone, when);
 }
