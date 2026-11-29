@@ -19,7 +19,7 @@ function CalibrationChart({ c }: { c: any }) {
       <line x1={x(c.suggested)} x2={x(c.suggested)} y1={P - 6} y2={H - P} stroke="#0f766e" strokeDasharray="4 3" />
       <text x={x(c.suggested) + 4} y={P} fontSize="11" fill="#0f766e" fontWeight="700">suggested {c.suggested}</text>
       <line x1={x(80)} x2={x(80)} y1={P + 10} y2={H - P} stroke="#e2482d" strokeDasharray="2 3" />
-      <text x={x(80) + 4} y={P + 16} fontSize="11" fill="#e2482d">current 80</text>
+      <text x={x(80) + 4} y={H - P - 8} fontSize="11" fill="#e2482d">current 80</text>
     </svg>
   );
 }
