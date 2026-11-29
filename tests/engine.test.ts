@@ -129,6 +129,12 @@ describe('m7 seller reply understanding', () => {
     assert.equal(parsePrice('$215,000', true), 215000);
     assert.equal(parsePrice('make me an offer', true), null);
   });
+  it('regression: owed balance is not an asking price', () => {
+    assert.equal(parsePrice('we owe about 70k, payments are current', true), undefined);
+    assert.equal(extractRules('we owe about 70k, payments are current', 'mortgage').mortgage?.balance, 70000);
+  });
+  it('regression: "around 160k" is a price even off-step', () => assert.equal(extractRules('around 160k', 'occupancy').askingPrice, 160000));
+  it('regression: "my ex still lives there" is owner-household occupancy', () => assert.equal(extractRules('my ex still lives there', 'occupancy').occupancy, 'owner'));
   it('condition levels', () => {
     assert.equal(parseCondition('roof leaks and AC is shot')?.level, 'moderate');
     assert.equal(parseCondition('foundation cracks')?.level, 'heavy');

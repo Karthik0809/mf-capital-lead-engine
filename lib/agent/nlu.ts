@@ -114,6 +114,8 @@ export function parseOccupancy(text: string, atStep: boolean): QualAnswers['occu
   if (/\b(vacant|empty|nobody|no one|no-one|not living|unoccupied|sitting there)\b/.test(t)) return 'vacant';
   if (/\b(live|living|moved) (out of state|elsewhere|in another|far|away|out)\b|\bmoved (in with|out)\b/.test(t)) return atStep ? 'vacant' : undefined;
   if (atStep && /\b(i live|we live|i'?m living|we'?re living|i stay|my family lives|living there|live there|we do|i do)\b/.test(t)) return 'owner';
+  // Family or an ex still living there = occupied by the owner's household (not a tenant).
+  if (/\b(my|our) (ex|wife|husband|son|daughter|mom|mother|dad|father|brother|sister|family|kids)( still)? (lives?|is living|stays?) (there|in it)\b|\b(still )?lives? there\b/.test(t)) return 'owner';
   if (atStep && /^\s*(yes|yeah|yep|yup)\b/.test(t)) return 'owner';
   if (atStep && /^\s*(no|nope|nah)\b/.test(t)) return 'vacant';
   return undefined;
@@ -144,8 +146,10 @@ export function parseMoney(text: string, atStep: boolean): number | undefined {
 
 export function parsePrice(text: string, atStep: boolean): number | null | undefined {
   const t = text.toLowerCase();
+  // Money the seller OWES is a mortgage answer, never the asking price.
+  if (/\b(owe|owed|owing|mortgage|loan|balance|payoff|lien)\b/.test(t) && !/\b(asking|want|take|looking for)\b/.test(t)) return undefined;
   const v = parseMoney(text, atStep);
-  if (v != null && (atStep || /\$|\bk\b|thousand|grand|asking|want|looking for|get/.test(t))) return v;
+  if (v != null && (atStep || /\$|\d\s*k\b|thousand|grand|asking|want|take|looking for|get/.test(t))) return v;
   if (atStep && /\b(not sure|no idea|make me an offer|you tell me|depends|open to offers|whatever is fair|fair price|what would you)\b/.test(t)) return null;
   return undefined;
 }

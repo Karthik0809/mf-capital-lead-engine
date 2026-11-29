@@ -4,7 +4,7 @@ A working, end-to-end prototype of the **MF Capital Ventures AI Automation & Dat
 
 County distress records → USPS-standardized match & list stacking → property score → skip trace (score-ordered, daily cap) → **compliance gate** → outreach → **AI seller qualification** → booking → underwriting (MAO) → Reed's approval → dispositions → KPIs.
 
-**Stack:** Next.js 15 · React 19 · TypeScript · Vercel. The domain engine in `lib/` is framework-free and unit-tested (59 tests).
+**Stack:** Next.js 15 · React 19 · TypeScript · Vercel. The domain engine in `lib/` is framework-free and unit-tested (62 tests).
 
 ---
 
@@ -46,7 +46,7 @@ Every module has an off switch, a run log and a cost meter (`/settings`, `/sourc
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # 59 unit tests (node:test)
+npm test           # 62 unit tests (node:test)
 npm run build
 ```
 
