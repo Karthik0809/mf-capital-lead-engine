@@ -13,7 +13,9 @@ revoke all on schema private from public, anon, authenticated;
 create table private.store_config (
   id int primary key default 1 check (id = 1),
   secret_sha256 text not null,
-  version bigint not null default 0
+  version bigint not null default 0,
+  demo_password_sha256 text,          -- set to enable the demo password gate
+  seed_claimed_at timestamptz
 );
 insert into private.store_config (id, secret_sha256) values (1, '<SHA256_OF_STORE_SECRET>');
 
@@ -74,10 +76,32 @@ declare v bigint;
 begin
   perform private.check_secret(p_secret);
   delete from public.docs where true;
-  update private.store_config set version = version + 1 where id = 1 returning version into v;
+  update private.store_config set version = version + 1, seed_claimed_at = null where id = 1 returning version into v;
   return v;
 end $$;
 
+-- Exactly one server instance may seed an empty store.
+create or replace function public.store_claim_seed(p_secret text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare won boolean;
+begin
+  perform private.check_secret(p_secret);
+  update private.store_config set seed_claimed_at = now()
+   where id = 1 and not exists (select 1 from public.docs where col = 'meta' and id = 'seed')
+     and (seed_claimed_at is null or seed_claimed_at < now() - interval '2 minutes')
+  returning true into won;
+  return coalesce(won, false);
+end $$;
+
+-- Demo password check (hash stored in private.store_config.demo_password_sha256).
+create or replace function public.store_check_password(p_secret text, p_password text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.check_secret(p_secret);
+  return p_password is not null and encode(extensions.digest(p_password, 'sha256'), 'hex') =
+    (select demo_password_sha256 from private.store_config where id = 1);
+end $$;
+
 revoke all on function private.check_secret(text) from public, anon, authenticated;
-revoke all on function public.store_version(text), public.store_load(text), public.store_write(text, jsonb, jsonb), public.store_clear(text) from public, authenticated;
-grant execute on function public.store_version(text), public.store_load(text), public.store_write(text, jsonb, jsonb), public.store_clear(text) to anon;
+revoke all on function public.store_version(text), public.store_load(text), public.store_write(text, jsonb, jsonb), public.store_clear(text), public.store_claim_seed(text), public.store_check_password(text, text) from public, authenticated;
+grant execute on function public.store_version(text), public.store_load(text), public.store_write(text, jsonb, jsonb), public.store_clear(text), public.store_claim_seed(text), public.store_check_password(text, text) to anon;

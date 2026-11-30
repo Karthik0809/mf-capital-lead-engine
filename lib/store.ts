@@ -105,6 +105,14 @@ class SyncedStore extends MemoryStore {
     this.version = Number(r.version);
     return r.rows.length;
   }
+  /** Atomically claim the right to seed an empty database (only one instance wins). */
+  async claimSeed(): Promise<boolean> {
+    return (await this.rpc<boolean>('store_claim_seed', {})) === true;
+  }
+  /** True if another instance has written since our last load/flush. */
+  async changedElsewhere(): Promise<boolean> {
+    return Number(await this.rpc<number>('store_version', {})) !== this.version;
+  }
   /** Reload if another instance has written since we last loaded or flushed. */
   async sync() {
     if (this.dirty.size) return; // never drop local unflushed writes
@@ -174,10 +182,26 @@ export async function db(): Promise<Store> {
       if (s instanceof SyncedStore) {
         const n = await s.load();
         if (n > 0 && (await s.get('meta', 'seed'))) return;
+        // Several instances may cold-start on an empty database at once: one seeds, the rest wait for it.
+        if (!(await s.claimSeed())) {
+          for (let i = 0; i < 40; i++) {
+            await new Promise((r) => setTimeout(r, 1500));
+            if ((await s.load()) > 0 && (await s.get('meta', 'seed'))) return;
+          }
+          throw new Error('Another server instance is still preparing the demo data. Refresh in a moment.');
+        }
       }
       const { seedAll } = await import('./seed');
       await seedAll(s);
-      if (s instanceof SyncedStore) await s.flush();
+      if (s instanceof SyncedStore) {
+        // Two instances can cold-start on an empty database at once. If another one finished
+        // seeding while we were, adopt its data instead of writing a duplicate set.
+        if (await s.changedElsewhere()) {
+          await s.load();
+          if (await s.get('meta', 'seed')) return;
+        }
+        await s.flush();
+      }
     })().catch((e) => {
       g.__seed = undefined;
       throw e;
