@@ -79,7 +79,7 @@ export default function System() {
         <Card title="Stack & checkpoints">
           <div className="stack small">
             <div><b>Next.js 15 + React 19 + TypeScript</b>, one deployable app on Vercel. Domain engine in <span className="mono">/lib</span> is framework-free and unit-tested.</div>
-            <div><b>Storage:</b> document store over Postgres (<span className="mono">DATABASE_URL</span>) or an in-memory store seeded deterministically on boot.</div>
+            <div><b>Storage:</b> Supabase Postgres behind secret-gated functions, with an in-memory working copy that syncs by version (falls back to a deterministic in-memory seed without credentials).</div>
             <div className="divider" />
             <div><Badge cls="b-teal">Phase 0</Badge> test lead moves end to end with every field and log filled</div>
             <div><Badge cls="b-teal">Phase 1</Badge> inbound Meta leads contacted in &lt; 5 min (AI reply in ~1 s)</div>

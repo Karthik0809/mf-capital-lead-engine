@@ -1,6 +1,12 @@
 // Storage abstraction: a document store keyed by (collection, id).
-// - PostgresStore when DATABASE_URL is set (one JSONB table, durable).
-// - MemoryStore otherwise (seeded deterministically on boot; good for demos / serverless previews).
+//
+// - SyncedStore (when SUPABASE_URL, SUPABASE_KEY and STORE_SECRET are set): an in-memory
+//   working copy backed by Postgres on Supabase. Cold start loads everything in one call;
+//   each request checks a version counter and reloads only if another server instance
+//   wrote since; each mutating request flushes just the changed documents in bulk.
+//   The table itself is not reachable through the API: reads/writes go through
+//   SECURITY DEFINER functions that require STORE_SECRET (see supabase/schema.sql).
+// - MemoryStore otherwise: seeded deterministically on boot (identical on every instance).
 
 export type Collection =
   | 'leads'
@@ -31,9 +37,9 @@ export interface Store {
 }
 
 class MemoryStore implements Store {
-  kind = 'memory' as const;
-  private data = new Map<string, Map<string, unknown>>();
-  private c(col: string) {
+  kind: Store['kind'] = 'memory';
+  protected data = new Map<string, Map<string, unknown>>();
+  protected c(col: string) {
     let m = this.data.get(col);
     if (!m) this.data.set(col, (m = new Map()));
     return m;
@@ -47,101 +53,147 @@ class MemoryStore implements Store {
   }
   async put<T extends { id: string }>(col: Collection, doc: T) {
     this.c(col).set(doc.id, structuredClone(doc));
+    this.touch(col, doc.id);
     return doc;
   }
   async putMany<T extends { id: string }>(col: Collection, docs: T[]) {
-    for (const d of docs) this.c(col).set(d.id, structuredClone(d));
+    for (const d of docs) {
+      this.c(col).set(d.id, structuredClone(d));
+      this.touch(col, d.id);
+    }
   }
   async del(col: Collection, id: string) {
     this.c(col).delete(id);
+    this.touch(col, id);
   }
   async clear() {
     this.data.clear();
   }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  protected touch(_col: string, _id: string) {}
 }
 
-class PostgresStore implements Store {
-  kind = 'postgres' as const;
-  private pool: import('pg').Pool;
-  private ready: Promise<void>;
-  constructor(url: string) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { Pool } = require('pg') as typeof import('pg');
-    this.pool = new Pool({ connectionString: url, max: 3, ssl: url.includes('localhost') ? undefined : { rejectUnauthorized: false } });
-    this.ready = this.pool
-      .query(
-        `create table if not exists docs (col text not null, id text not null, data jsonb not null, updated_at timestamptz default now(), primary key (col, id))`
-      )
-      .then(() => undefined);
+type Row = [string, string, unknown];
+
+class SyncedStore extends MemoryStore {
+  kind: Store['kind'] = 'postgres';
+  private dirty = new Set<string>(); // "col\u0000id"
+  private version = -1;
+  constructor(private url: string, private key: string, private secret: string) {
+    super();
   }
-  async all<T>(col: Collection) {
-    await this.ready;
-    const r = await this.pool.query('select data from docs where col=$1', [col]);
-    return r.rows.map((x) => x.data) as T[];
+  protected touch(col: string, id: string) {
+    this.dirty.add(`${col}\u0000${id}`);
   }
-  async get<T>(col: Collection, id: string) {
-    await this.ready;
-    const r = await this.pool.query('select data from docs where col=$1 and id=$2', [col, id]);
-    return r.rows[0]?.data as T | undefined;
+  private async rpc<T>(fn: string, body: Record<string, unknown>): Promise<T> {
+    const res = await fetch(`${this.url}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { apikey: this.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_secret: this.secret, ...body }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!res.ok) throw new Error(`Store ${fn} failed (${res.status}): ${(await res.text()).slice(0, 200)}`);
+    return (await res.json()) as T;
   }
-  async put<T extends { id: string }>(col: Collection, doc: T) {
-    await this.ready;
-    await this.pool.query(
-      'insert into docs(col,id,data) values($1,$2,$3) on conflict (col,id) do update set data=excluded.data, updated_at=now()',
-      [col, doc.id, JSON.stringify(doc)]
-    );
-    return doc;
+  /** Load the full working set from the database. Returns the number of documents. */
+  async load(): Promise<number> {
+    const r = await this.rpc<{ version: number; rows: Row[] }>('store_load', {});
+    this.data.clear();
+    for (const [col, id, doc] of r.rows) this.c(col).set(id, doc);
+    this.dirty.clear();
+    this.version = Number(r.version);
+    return r.rows.length;
   }
-  async putMany<T extends { id: string }>(col: Collection, docs: T[]) {
-    for (let i = 0; i < docs.length; i += 200) {
-      const chunk = docs.slice(i, i + 200);
-      if (!chunk.length) continue;
-      await this.ready;
-      const vals: unknown[] = [];
-      const ph = chunk.map((d, j) => {
-        vals.push(col, d.id, JSON.stringify(d));
-        return `($${j * 3 + 1},$${j * 3 + 2},$${j * 3 + 3})`;
-      });
-      await this.pool.query(
-        `insert into docs(col,id,data) values ${ph.join(',')} on conflict (col,id) do update set data=excluded.data, updated_at=now()`,
-        vals
-      );
+  /** Reload if another instance has written since we last loaded or flushed. */
+  async sync() {
+    if (this.dirty.size) return; // never drop local unflushed writes
+    const v = Number(await this.rpc<number>('store_version', {}));
+    if (v !== this.version) await this.load();
+  }
+  /** Write changed documents in bulk (chunked by payload size). */
+  async flush() {
+    if (!this.dirty.size) return;
+    const keys = [...this.dirty];
+    this.dirty.clear();
+    const rows: Row[] = [];
+    const deletes: [string, string][] = [];
+    for (const k of keys) {
+      const [col, id] = k.split('\u0000');
+      const doc = this.c(col).get(id);
+      if (doc === undefined) deletes.push([col, id]);
+      else rows.push([col, id, doc]);
+    }
+    try {
+      let chunk: Row[] = [];
+      let size = 0;
+      const send = async (dels: [string, string][] = []) => {
+        this.version = Number(await this.rpc<number>('store_write', { p_rows: chunk, p_deletes: dels }));
+        chunk = [];
+        size = 0;
+      };
+      for (const r of rows) {
+        const len = JSON.stringify(r[2]).length;
+        if (size + len > 900_000 && chunk.length) await send();
+        chunk.push(r);
+        size += len;
+      }
+      await send(deletes);
+    } catch (e) {
+      for (const k of keys) this.dirty.add(k); // retry on the next flush
+      throw e;
     }
   }
-  async del(col: Collection, id: string) {
-    await this.ready;
-    await this.pool.query('delete from docs where col=$1 and id=$2', [col, id]);
-  }
   async clear() {
-    await this.ready;
-    await this.pool.query('delete from docs');
+    this.version = Number(await this.rpc<number>('store_clear', {}));
+    this.data.clear();
+    this.dirty.clear();
   }
 }
 
 const g = globalThis as unknown as { __store?: Store; __seed?: Promise<void> };
 
+function remoteConfig() {
+  const { SUPABASE_URL, SUPABASE_KEY, STORE_SECRET } = process.env;
+  return SUPABASE_URL && SUPABASE_KEY && STORE_SECRET ? { url: SUPABASE_URL.replace(/\/$/, ''), key: SUPABASE_KEY, secret: STORE_SECRET } : null;
+}
+
 export function rawStore(): Store {
-  if (!g.__store) g.__store = process.env.DATABASE_URL ? new PostgresStore(process.env.DATABASE_URL) : new MemoryStore();
+  if (!g.__store) {
+    const rc = remoteConfig();
+    g.__store = rc ? new SyncedStore(rc.url, rc.key, rc.secret) : new MemoryStore();
+  }
   return g.__store;
 }
 
-/** Returns the store, seeding it (and running the first morning pipeline) on first use. */
+/** Returns the store: on first use loads it (or seeds an empty database); afterwards syncs cheaply. */
 export async function db(): Promise<Store> {
   const s = rawStore();
   if (!g.__seed) {
     g.__seed = (async () => {
-      const meta = await s.get<{ id: string; seededAt: string }>('meta', 'seed');
-      if (!meta) {
-        const { seedAll } = await import('./seed');
-        await seedAll(s);
+      if (s instanceof SyncedStore) {
+        const n = await s.load();
+        if (n > 0 && (await s.get('meta', 'seed'))) return;
       }
+      const { seedAll } = await import('./seed');
+      await seedAll(s);
+      if (s instanceof SyncedStore) await s.flush();
     })().catch((e) => {
       g.__seed = undefined;
       throw e;
     });
+    await g.__seed;
+    return s;
   }
   await g.__seed;
+  if (s instanceof SyncedStore) await exclusive(() => s.sync());
   return s;
+}
+
+/** Persist this request's changes (no-op for the in-memory store). */
+export async function flushStore() {
+  const s = rawStore();
+  if (s instanceof SyncedStore) await exclusive(() => s.flush());
 }
 
 export async function resetStore() {
@@ -151,7 +203,7 @@ export async function resetStore() {
   return db();
 }
 
-/** Serialize mutating jobs inside one instance (pipeline runs, conversations). */
+/** Serialize mutating jobs inside one instance (pipeline runs, conversations, sync/flush). */
 let chain: Promise<unknown> = Promise.resolve();
 export function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   const run = chain.then(fn, fn);

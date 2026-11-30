@@ -9,7 +9,7 @@ import { calibrate, computeKpis, type Outcome } from '@/lib/kpi';
 import { diffReleases, FormatChangedError, parseRedfinTsv, rankMarkets, synthRelease, type MarketSnapshot } from '@/lib/markets';
 import { runMorning } from '@/lib/pipeline/run';
 import { DISTRESS_BASE, scoreLead } from '@/lib/pipeline/score';
-import { db, exclusive, resetStore } from '@/lib/store';
+import { db, exclusive, flushStore, resetStore } from '@/lib/store';
 import type { Alert, Buyer, Channel, ComplianceDecision, Deal, Lead, Message, RawRecord, RunLog, Settings, SourceRegistryRow, Task, Underwriting } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -52,7 +52,7 @@ async function handle(req: NextRequest, path: string[]) {
       hot: leads.filter((l) => l.status === 'hot' || l.status === 'under_contract' || l.appointment).map(leadRow),
       topQueue: leads.filter((l) => l.status === 'in_outreach').sort((x, y) => (y.score?.total ?? 0) - (x.score?.total ?? 0)).slice(0, 6).map(leadRow),
       claude: claudeEnabled(),
-      storage: s.kind,
+      storage: s.kind === 'postgres' ? 'supabase' : 'memory',
     });
   }
 
@@ -272,7 +272,7 @@ async function handle(req: NextRequest, path: string[]) {
       return ok(next);
     }
     const spend = await s.all<{ id: string; month: string; module: string; amount: number; events: number }>('spend');
-    return ok({ settings, spend, distressBase: DISTRESS_BASE, claude: claudeEnabled(), storage: s.kind });
+    return ok({ settings, spend, distressBase: DISTRESS_BASE, claude: claudeEnabled(), storage: s.kind === 'postgres' ? 'supabase' : 'memory' });
   }
   if (a === 'calibration') {
     const settings = await getSettings(s);
@@ -302,7 +302,9 @@ type Ctx = { params: Promise<{ path: string[] }> };
 async function wrap(req: NextRequest, ctx: Ctx) {
   try {
     const { path } = await ctx.params;
-    return await handle(req, path);
+    const res = await handle(req, path);
+    if (req.method === 'POST') await flushStore(); // persist this action's changes before responding
+    return res;
   } catch (e) {
     console.error(e);
     return bad((e as Error).message || 'Server error', 500);

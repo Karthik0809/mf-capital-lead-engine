@@ -15,7 +15,7 @@ export default function LeadDetail() {
   if (error)
     return (
       <Card title="Lead not found">
-        <div className="small muted">This lead isn&apos;t in the current demo store. The prototype keeps data in memory per server instance and reseeds on a cold start (set DATABASE_URL for persistence).</div>
+        <div className="small muted">This lead isn&apos;t in the store. It may have been removed by a demo reset.</div>
         <div style={{ marginTop: 10 }}><Link className="btn" href="/leads">Back to leads</Link></div>
       </Card>
     );

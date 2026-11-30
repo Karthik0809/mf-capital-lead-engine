@@ -80,7 +80,7 @@ export default function Settings() {
           <button className="btn teal" style={{ marginTop: 12 }} onClick={save}>Save</button>
           <div className="divider" />
           <div className="small">Answer extractor: {data.claude ? <Badge cls="b-ok">Claude (claude-opus-5-5)</Badge> : <Badge cls="b-grey">rule-based (set ANTHROPIC_API_KEY for Claude)</Badge>}</div>
-          <div className="small" style={{ marginTop: 6 }}>Storage: <Badge cls={data.storage === 'postgres' ? 'b-ok' : 'b-blue'}>{data.storage}</Badge></div>
+          <div className="small" style={{ marginTop: 6 }}>Storage: <Badge cls={data.storage === 'supabase' ? 'b-ok' : 'b-blue'}>{data.storage}</Badge></div>
         </Card>
       </div>
       <Card title="HOT threshold recalibration" sub="plan: recalibrate after the first 50 qualified conversations using actual contract results">

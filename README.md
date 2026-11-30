@@ -53,7 +53,9 @@ npm run build
 Environment (all optional, see `.env.example`):
 
 - `ANTHROPIC_API_KEY`: enables Claude structured extraction in the seller agent.
-- `DATABASE_URL`: Postgres connection string for durable storage (one JSONB `docs` table, created automatically). Without it the app uses an in-memory store that seeds itself on boot: a 7-day pipeline backfill, a live Chicago pull, and seller conversations driven through the real agent. On serverless hosting each cold instance reseeds, so set `DATABASE_URL` for shared, persistent state.
+- `SUPABASE_URL`, `SUPABASE_KEY`, `STORE_SECRET`: durable storage on Supabase Postgres (schema in `supabase/schema.sql`). The app keeps a fast in-memory working copy: a cold start loads everything in one call (~0.5 s), every request checks a version counter and reloads only if another server instance wrote, and every action saves just the changed records in bulk (~100 ms). The `docs` table isn't reachable through Supabase's public API; reads and writes go only through `SECURITY DEFINER` functions that check the server-only `STORE_SECRET`. Without these variables, the app falls back to an in-memory store that seeds itself on boot.
+
+The live deployment runs with Supabase storage, so demo changes persist across restarts and instances. **Reset demo data** in *Modules & tuning* wipes and reseeds it.
 
 ## Layout
 
@@ -63,7 +65,7 @@ lib/
   pipeline/     match.ts, score.ts, skiptrace.ts, run.ts (orchestrator)
   agent/        nlu.ts (rules + safety intents), claude.ts, qualify.ts (flow, scoring, booking)
   compliance.ts geo.ts (state rules)  underwriting.ts  dispositions.ts  markets.ts  kpi.ts
-  store.ts (memory | postgres)  seed.ts  registry.ts  templates.ts (approved scripts)
+  store.ts (memory | Supabase-synced)  seed.ts  registry.ts  templates.ts (approved scripts)
 app/            pages + one API route (app/api/[...path])
 tests/          engine.test.ts
 ```
