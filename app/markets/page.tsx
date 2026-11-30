@@ -31,7 +31,7 @@ export default function Markets() {
       <PageHead
         title="Market tracker"
         sub="Where homes sell fastest at a price a wholesale buyer can afford. Single-family metros in the 20 target states, latest 3 complete months, middle value (median of 3) price ≤ $400k, ranked by middle days on market; ties go to the lower price; top 5 per state."
-        right={<><button className="btn" disabled={busy} onClick={() => check('broken')}>Simulate format change</button><button className="btn teal" disabled={busy} onClick={() => check('revise')}>↻ Check for new release</button></>}
+        right={<><button className="btn" disabled={busy} onClick={() => check('broken')} title="Feeds a release with a renamed column to prove the job stops and keeps the last good data">Test: broken file format</button><button className="btn teal" disabled={busy} onClick={() => check('revise')}>↻ Check for new release</button></>}
       />
       <div className="row wrap" style={{ marginBottom: 12, gap: 10 }}>
         <span className="small">Months covered: {r?.periods.map((p: string) => <Badge key={p} cls="b-teal">{monthLbl(p)}</Badge>)}</span>

@@ -109,7 +109,7 @@ export default function Dashboard() {
         <Card title="Work queue" sub={`${data.openTasks} open`} bodyClass="card-b scroll">
           <div className="stack">
             {data.tasks.map((t: D) => (
-              <Link key={t.id} href={t.leadId?.startsWith('L-') ? `/leads/${t.leadId}` : t.type === 'records_request' ? '/sources' : '/leads'} className="row" style={{ alignItems: 'flex-start', padding: '6px 0', borderBottom: '1px dashed var(--line-2)' }}>
+              <Link key={t.id} href={t.type === 'va_call' ? '/calls' : t.leadId?.startsWith('L-') ? `/leads/${t.leadId}` : t.type === 'records_request' ? '/sources' : '/leads'} className="row" style={{ alignItems: 'flex-start', padding: '6px 0', borderBottom: '1px dashed var(--line-2)' }}>
                 <Badge cls={t.type === 'approve_offer' ? 'b-ok' : t.type.includes('5min') ? 'b-hot' : t.type === 'va_call' ? 'b-teal' : 'b-warm'}>{label(t.type).replace('5min', '5-min')}</Badge>
                 <div style={{ flex: 1 }}><div className="small">{t.title}</div><div className="tiny muted">due {ago(t.due)}</div></div>
               </Link>

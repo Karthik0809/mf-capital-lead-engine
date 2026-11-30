@@ -249,3 +249,17 @@ pre.sheet { white-space: pre-wrap; font-family: var(--mono); font-size: 12px; ba
   .bubble { max-width: 88%; }
   .convo-grid, .inbox-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- tour & sidebar extras ---------- */
+.tour { position: fixed; right: 22px; bottom: 22px; width: 380px; max-width: calc(100vw - 32px); z-index: 60; background: linear-gradient(160deg, #10302d, #16191f 70%); color: white; border-radius: 16px; padding: 16px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35); border: 1px solid #24433f; animation: pop 0.25s ease-out; }
+.tour .btn { border-color: #3a4048; background: #22262d; color: white; }
+.tour .btn.teal { background: var(--accent); border-color: var(--accent); }
+.tour-x { background: none; border: none; color: #9aa1ab; cursor: pointer; font-size: 14px; }
+.tour-bar { height: 3px; background: #2a2f37; border-radius: 3px; margin-top: 8px; overflow: hidden; }
+.tour-bar span { display: block; height: 100%; background: #14b8a6; transition: width 0.3s; }
+.side-btn { width: 100%; border: 1px solid #2c3139; background: #1b1e24; color: #e6e8ec; border-radius: 9px; padding: 7px 10px; cursor: pointer; font-weight: 600; font-size: 12.5px; text-align: left; }
+.side-btn:hover { background: #23272f; }
+.side-link { background: none; border: none; color: #8a8f99; padding: 0; margin-top: 8px; cursor: pointer; font-size: 11.5px; text-decoration: underline; }
+.nav .pill.pill-teal { background: var(--accent); }
+.toast { bottom: 22px; right: 420px; }
+@media (max-width: 860px) { .toast { right: 16px; bottom: 16px; } .tour { right: 16px; bottom: 16px; } }

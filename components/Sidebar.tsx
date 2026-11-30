@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { openTour } from './Tour';
 
 const NAV = [
   { sec: 'Operate' },
   { href: '/', ico: '◎', label: 'Command center' },
   { href: '/leads', ico: '▤', label: 'Leads' },
-  { href: '/inbox', ico: '✉', label: 'AI seller inbox', pill: 'conv' },
+  { href: '/inbox', ico: '✉', label: 'AI seller inbox', pill: 'hot' },
+  { href: '/calls', ico: '☎', label: 'VA call queue', pill: 'calls' },
   { href: '/deals', ico: '◆', label: 'Offers & dispositions', pill: 'offers' },
   { sec: 'Data & guardrails' },
   { href: '/sources', ico: '⇣', label: 'County data pipeline' },
@@ -19,12 +21,23 @@ const NAV = [
   { href: '/system', ico: '⌬', label: 'How it works' },
 ] as const;
 
+type Pills = { hot?: number; offers?: number; calls?: number };
+
 export function Sidebar() {
   const path = usePathname();
-  const [info, setInfo] = useState<{ storage?: string; claude?: boolean; hot?: number; offers?: number }>({});
+  const [p, setP] = useState<Pills>({});
   useEffect(() => {
-    fetch('/api/dashboard').then((r) => r.json()).then((d) => setInfo({ storage: d.storage, claude: d.claude, hot: d.kpis?.headline?.hotLeads, offers: d.tasks?.filter((t: { type: string }) => t.type === 'approve_offer').length })).catch(() => {});
+    if (path === '/login') return;
+    fetch('/api/dashboard')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setP({ hot: d.kpis?.headline?.hotLeads, offers: d.tasks?.filter((t: { type: string }) => t.type === 'approve_offer').length, calls: d.callQueue }))
+      .catch(() => {});
   }, [path]);
+  if (path === '/login') return null;
+  async function signOut() {
+    await fetch('/api/login', { method: 'DELETE' });
+    location.href = '/login';
+  }
   return (
     <aside className="side">
       <div className="brand">
@@ -42,16 +55,16 @@ export function Sidebar() {
             <Link key={n.href} href={n.href} className={(n.href === '/' ? path === '/' : path.startsWith(n.href)) ? 'active' : ''}>
               <span className="ico">{n.ico}</span>
               {n.label}
-              {'pill' in n && n.pill === 'conv' && !!info.hot && <span className="pill">{info.hot} hot</span>}
-              {'pill' in n && n.pill === 'offers' && !!info.offers && <span className="pill">{info.offers}</span>}
+              {'pill' in n && !!p[n.pill as keyof Pills] && <span className={`pill ${n.pill === 'calls' ? 'pill-teal' : ''}`}>{p[n.pill as keyof Pills]}{n.pill === 'hot' ? ' hot' : ''}</span>}
             </Link>
           )
         )}
       </nav>
       <div className="side-foot">
-        <div>Pilot: <b>FL · Duval, Hillsborough, Orange</b></div>
+        <button className="side-btn" onClick={openTour}>▶ Guided tour</button>
+        <div style={{ marginTop: 8 }}>Pilot: <b>FL · Duval, Hillsborough, Orange</b></div>
         <div>Live feed: <b>Chicago open data</b></div>
-        <div>Store: <b>{info.storage ?? '…'}</b> · Extractor: <b>{info.claude ? 'Claude' : 'rules'}</b></div>
+        <button className="side-link" onClick={signOut}>Sign out</button>
       </div>
     </aside>
   );

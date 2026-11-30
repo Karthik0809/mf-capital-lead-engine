@@ -187,19 +187,25 @@ export async function runMorning(s: Store, opts: { day?: string; includeLive?: b
   const suppressed = await suppressedSet(s);
   for (const lead of traced) {
     m6.log.inCount++;
-    const sent = await routeLead(s, lead, settings, suppressed);
+    // Backfilled days are routed at 8 AM ET of that day, so their follow-up schedule lines up with reality.
+    const touchAt = day === new Date().toISOString().slice(0, 10) ? new Date() : new Date(`${day}T13:00:00.000Z`);
+    const sent = await routeLead(s, lead, settings, suppressed, touchAt);
     if (sent) m6.log.outCount++;
   }
   await s.put('meta', settings);
   m6.note(`${m6.log.outCount} leads entered outreach; ${m6.log.inCount - m6.log.outCount} fully blocked by the gate`);
   logs.push(await m6.finish(s));
 
+  // ---- Module 6 (continued): follow-ups that have come due -------------------
+  const { sendDueTouches } = await import('./followups');
+  logs.push(await sendDueTouches(s, new Date(), trigger));
+
   return { day, logs, newRaw: newRaw.length, leadsTouched: touched.size };
 }
 
 /** Next 10:00 local time for the recipient (when the VA calls). */
-function nextCallWindow(tz: string): Date {
-  const now = new Date();
+export function nextCallWindow(tz: string, from = new Date()): Date {
+  const now = from;
   for (let h = 0; h < 72; h++) {
     const t = new Date(now.getTime() + h * 3600000);
     const lt = localTime(t, tz);
@@ -208,20 +214,19 @@ function nextCallWindow(tz: string): Date {
   return now;
 }
 
-export async function routeLead(s: Store, lead: Lead, settings: Settings, suppressed: Set<string>): Promise<boolean> {
-  const now = new Date();
+export async function routeLead(s: Store, lead: Lead, settings: Settings, suppressed: Set<string>, now = new Date()): Promise<boolean> {
   const opts = { settings, suppressed };
-  const email = await gate(s, lead, 'email', opts);
+  const email = await gate(s, lead, 'email', { ...opts, at: now });
   const callAt = nextCallWindow(lead.contact?.timezone ?? 'America/New_York');
   const call = await gate(s, lead, 'call', { ...opts, at: callAt });
-  const mail = await gate(s, lead, 'mail', opts);
-  const sms = await gate(s, lead, 'sms', opts);
+  const mail = await gate(s, lead, 'mail', { ...opts, at: now });
+  const sms = await gate(s, lead, 'sms', { ...opts, at: now });
   let any = false;
   if (email.allowed) {
     const subj = EMAIL_SUBJECTS[settings.emailVariantCursor++ % EMAIL_SUBJECTS.length];
     await addMessage(s, { leadId: lead.id, direction: 'outbound', channel: 'email', body: `Subject: ${merge(subj.subject, lead, settings)}\n\n${merge(FIRST_EMAIL, lead, settings)}`, at: now.toISOString(), variant: subj.id, status: 'sent', author: 'sequence', meta: { to: email.target } });
     for (const f of FOLLOW_UPS)
-      await addMessage(s, { leadId: lead.id, direction: 'outbound', channel: 'email', body: `Subject: ${merge(f.subject, lead, settings)}\n\n${f.idea}`, at: daysFromNow(f.day), status: 'scheduled', author: 'sequence', meta: { day: f.day } });
+      await addMessage(s, { leadId: lead.id, direction: 'outbound', channel: 'email', body: `Subject: ${merge(f.subject, lead, settings)}\n\n${f.idea}`, at: daysFromNow(f.day, now.getTime()), status: 'scheduled', author: 'sequence', meta: { day: f.day } });
     any = true;
   }
   if (call.allowed) {

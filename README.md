@@ -4,19 +4,24 @@ A working, end-to-end prototype of the **MF Capital Ventures AI Automation & Dat
 
 County distress records → USPS-standardized match & list stacking → property score → skip trace (score-ordered, daily cap) → **compliance gate** → outreach → **AI seller qualification** → booking → underwriting (MAO) → Reed's approval → dispositions → KPIs.
 
-**Stack:** Next.js 15 · React 19 · TypeScript · Vercel. The domain engine in `lib/` is framework-free and unit-tested (62 tests).
+**Stack:** Next.js 15 · React 19 · TypeScript · Vercel. The domain engine in `lib/` is framework-free and unit-tested (68 tests).
 
 ---
+
+## Access
+
+The live demo is password-protected (the password is shared separately; only its SHA-256 hash is stored, in the database). A **Guided tour** opens on first visit and can be reopened from the sidebar.
 
 ## What to try (5 minutes)
 
 1. **Command center** (`/`): click **Run morning pipeline** (with *live Chicago feed* on). It runs the 6:00 → 8:00 AM schedule: pulls, matching, scoring, skip tracing, the gate and routing, with a log for every module.
 2. **AI seller inbox** (`/inbox`): click **New inbound Meta lead**, then reply as the seller. Try `yes that's me` → `I'm behind on the mortgage` → `ASAP` → `roof leaks` → `vacant` → `around 140k` → `owe 80k` → `tomorrow at 10am`. The agent asks one question at a time, scores 25/20/25/15/15, marks the seller **HOT**, books Reed around his existing commitments, and runs offer prep. Also try `STOP`, `how did you get my number?`, or `I'm calling my lawyer`.
-3. **Offers & dispositions** (`/deals`): read the MAO waterfall, weighted comps, repair estimate and novation option. **Approve** to match cash buyers and draft the deal sheet, then record a deposit and close.
-4. **Compliance gate** (`/compliance`): use the rule-tester presets: cold text without consent, a Seattle 206 number, an 8:15 PM call, a 4th call in 24h, National DNC, an Illinois property, probate day 12.
-5. **County data pipeline** (`/sources`): the registry refuses a source whose terms haven't been checked and flags request-only offices yellow. Click **Confirm terms** / **File arrived** and re-run.
-6. **Market tracker** (`/markets`): ranks metros by the median-of-3 rule. Click **Check for new release** to see revisions and rank moves, or **Simulate format change** to see the job stop and keep the last good data.
-7. **Modules & tuning** (`/settings`): turn module 5 off and every touch is blocked (it fails closed). The HOT-threshold recalibration curve is there too.
+3. **VA call queue** (`/calls`): cold calls are made by a person. Each dial is re-checked by the gate at that moment (try it after 8 PM Eastern: Florida numbers lock). Log *No answer*, *Left voicemail*, *Call back later*, *Interested* (continues in the AI inbox) or *Wrong number* (suppressed everywhere). The 3-calls-in-24h rule counts these logged calls.
+4. **Offers & dispositions** (`/deals`): read the MAO waterfall, weighted comps, repair estimate and novation option. **Approve** to match cash buyers and draft the deal sheet, then record a deposit and close.
+5. **Compliance gate** (`/compliance`): use the rule-tester presets: cold text without consent, a Seattle 206 number, an 8:15 PM call, a 4th call in 24h, National DNC, an Illinois property, probate day 12.
+6. **County data pipeline** (`/sources`): the registry refuses a source whose terms haven't been checked and flags request-only offices yellow. Click **Confirm terms** / **File arrived** and re-run.
+7. **Market tracker** (`/markets`): ranks metros by the median-of-3 rule. Click **Check for new release** to see revisions and rank moves, or **Simulate format change** to see the job stop and keep the last good data.
+8. **Modules & tuning** (`/settings`): turn module 5 off and every touch is blocked (it fails closed). The HOT-threshold recalibration curve is there too.
 
 ## The non-obvious parts
 
@@ -24,6 +29,8 @@ County distress records → USPS-standardized match & list stacking → property
 |---|---|
 | Entity resolution (m2) | USPS Pub-28 address standardization (suffixes, directionals, ordinals, units); `LAST, FIRST M` / `ET AL` / `ESTATE OF` owner parsing; parcel ID → address key → fuzzy match (Levenshtein street + owner similarity, 0.82 threshold); anything ambiguous goes to a VA queue, never a duplicate contact; non-SFR parcels dropped; first-touch source and Source Partner preserved. |
 | List stacking & scoring (m3) | +10 per extra list, equity filter (pre-foreclosure gets a manual check instead of a skip), absentee, buy box, auction/tax-sale deadline urgency, filing freshness, probate "30–60 days after filing" timing. |
+| Follow-ups & schedule (m6) | Email sequence (days 3/10/21/45/90) and nurture texts send when due, each re-checked by the gate at send time (opt-outs, bookings and state holds cancel them; quiet hours hold them). A Vercel Cron job runs the whole morning schedule daily at 6:00 AM ET. |
+| VA call queue | Human-only cold calls, stacked leads first, gate check at dial time, outcome logging with up to 3 attempts, call-backs, hand-off to qualification, and wrong-number/do-not-call suppression. |
 | Skip trace (m4) | Only above the score cutoff, highest score first, stops at the daily $ cap (per pull-day, so backfills respect each day's budget); cost meter. |
 | Compliance gate (m5) | Fails closed. Consent required for SMS (a skip-traced number ≠ consent). National + FL DNC. Recipient-local quiet hours via IANA time zones. FL ≤3 calls/24h. WA area-code texting ban. IL licensing hold. No outbound AI voice without consent. CAN-SPAM. Protected owner records. One opt-out suppresses every channel and cancels scheduled touches. Every check is logged. |
 | Qualification agent (m7) | Deterministic safety intents (STOP / wrong number / not interested → one confirmation + DNC everywhere; lawyer / harassment → stop + alert Reed) that **never depend on a model**. Multi-answer extraction from one message; re-asks once, then hands off to a VA review; HOT = clear reason **and** ≤ 60 days; hard overrides (not the owner, no valid phone, outside the buy box → never HOT); speed-to-lead task; calendar slotting; quiet-hour replies are queued, not sent. Optional **Claude** (`claude-opus-5-5`, structured JSON output) extraction with a circuit breaker back to rules. |
@@ -46,7 +53,7 @@ Every module has an off switch, a run log and a cost meter (`/settings`, `/sourc
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # 62 unit tests (node:test)
+npm test           # 68 unit and integration tests (node:test)
 npm run build
 ```
 

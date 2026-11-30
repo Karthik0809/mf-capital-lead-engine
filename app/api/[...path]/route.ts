@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { claudeEnabled } from '@/lib/agent/claude';
 import { createMetaLead, handleInbound, optOut, QUESTIONS } from '@/lib/agent/qualify';
+import { callQueue, logCall, OUTCOMES } from '@/lib/calls';
 import { evaluateGate } from '@/lib/compliance';
 import { gate, getSettings, suppressedSet } from '@/lib/ctx';
 import { approveOffer, closeDeal, matchBuyers, recordDeposit } from '@/lib/dispositions';
@@ -46,6 +47,7 @@ async function handle(req: NextRequest, path: string[]) {
       alerts: alerts.sort(byAtDesc).slice(0, 12),
       tasks: tasks.filter((t) => !t.done).sort((x, y) => y.priority - x.priority).slice(0, 14),
       openTasks: tasks.filter((t) => !t.done).length,
+      callQueue: tasks.filter((t) => t.type === 'va_call' && !t.done).length,
       runs: runs.sort((x, y) => y.startedAt.localeCompare(x.startedAt)).slice(0, 12),
       modules: settings.modules,
       registry: registry.map((r) => ({ id: r.id, county: r.county, state: r.state, listType: r.listType, status: r.status, statusNote: r.statusNote })),
@@ -294,6 +296,18 @@ async function handle(req: NextRequest, path: string[]) {
   if (a === 'reset' && method === 'POST') {
     await exclusive(() => resetStore());
     return ok({ ok: true });
+  }
+
+  // ---------- VA call queue ----------
+  if (a === 'calls' && !b) return ok(await callQueue(s));
+  if (a === 'calls' && b && method === 'POST') {
+    if (!OUTCOMES.includes(body.outcome)) return bad('Unknown call outcome');
+    const r = await exclusive(() => logCall(s, b, body.outcome, String(body.note ?? '').slice(0, 300)));
+    return r.ok ? ok(r) : NextResponse.json(r, { status: 409 });
+  }
+  if (a === 'followups' && b === 'run' && method === 'POST') {
+    const { sendDueTouches } = await import('@/lib/pipeline/followups');
+    return ok(await exclusive(() => sendDueTouches(s, new Date(), 'manual')));
   }
   return bad(`No route for ${method} /api/${path.join('/')}`, 404);
 }
