@@ -5,7 +5,8 @@ export type ListType =
   | 'tax_delinquent'
   | 'code_violation'
   | 'probate'
-  | 'eviction';
+  | 'eviction'
+  | 'vacant'; // driving for dollars: run-down / vacant-looking houses spotted in person
 
 export type RetrievalMethod = 'api' | 'bulk_download' | 'vendor' | 'records_request' | 'web_search_page';
 
@@ -46,6 +47,8 @@ export interface RawRecord {
   personalRepresentative?: { name: string; mailingAddress: string };
   violationType?: string;
   taxYearsOwed?: number;
+  photo?: string; // driving-for-dollars photo (compressed JPEG data URL)
+  observations?: string[];
   status?: string;
   payload?: Record<string, unknown>;
   matchedLeadId?: string;
@@ -61,6 +64,8 @@ export interface Signal {
   saleDate?: string;
   amount?: number;
   detail?: string;
+  closedReason?: string; // e.g. foreclosure dismissed on the weekly re-check
+  checkedAt?: string;
 }
 
 export type PhoneType = 'mobile' | 'landline' | 'voip';
@@ -155,7 +160,7 @@ export interface Lead {
   protectedRecord?: boolean;
   enriched: boolean;
   signals: Signal[];
-  firstTouch: { sourceId: string; listType: ListType; at: string; channel: string; sourcePartner: string };
+  firstTouch: { sourceId: string; listType: ListType; at: string; channel: string; sourcePartner: string; campaignId?: string };
   score?: ScoreBreakdown;
   status: LeadStatus;
   contact?: Contact;
@@ -166,6 +171,11 @@ export interface Lead {
   underwritingId?: string;
   dealId?: string;
   reviewReasons?: string[];
+  lat?: number;
+  lng?: number;
+  reworkedAt?: string; // last time the lead re-entered the cadence (every 90 days)
+  reworkCount?: number;
+  stopReason?: string; // e.g. foreclosure case dismissed
   createdAt: string;
   updatedAt: string;
 }
@@ -315,4 +325,7 @@ export interface Settings {
   emailVariantCursor: number;
   reedPhone: string;
   modules: ModuleSetting[];
+  farmZipCount?: number;
+  splitTiers?: { upTo: number; reedPct: number; chasePct: number }[];
+  attorneySignoff?: Record<string, boolean>;
 }

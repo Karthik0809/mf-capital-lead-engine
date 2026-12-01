@@ -200,6 +200,11 @@ export async function runMorning(s: Store, opts: { day?: string; includeLive?: b
   const { sendDueTouches } = await import('./followups');
   logs.push(await sendDueTouches(s, new Date(), trigger));
 
+  // ---- Keeping leads current: weekly case re-check, then the 90-day re-work ---------
+  const { recheckCases, reworkOldLeads } = await import('./rework');
+  logs.push(await recheckCases(s, new Date(), trigger));
+  logs.push(await reworkOldLeads(s, new Date(), trigger));
+
   return { day, logs, newRaw: newRaw.length, leadsTouched: touched.size };
 }
 

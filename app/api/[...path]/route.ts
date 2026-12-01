@@ -6,7 +6,13 @@ import { evaluateGate } from '@/lib/compliance';
 import { gate, getSettings, suppressedSet } from '@/lib/ctx';
 import { approveOffer, closeDeal, matchBuyers, recordDeposit } from '@/lib/dispositions';
 import { STATES } from '@/lib/geo';
-import { calibrate, computeKpis, type Outcome } from '@/lib/kpi';
+import { adsReport, checkAd, draftCreatives, saveCampaign } from '@/lib/ads';
+import { farmPlan, scheduleMailDrop } from '@/lib/farming';
+import { fiveFive, markActivity } from '@/lib/five';
+import { abReport, calibrate, computeKpis, speedToLead, splitStatement, type Outcome } from '@/lib/kpi';
+import { d4dRecent, d4dSuggestions, OBSERVATIONS, submitD4D } from '@/lib/pipeline/d4d';
+import { rolloutBoard, setSignoff } from '@/lib/rollout';
+import { marketScout } from '@/lib/scout';
 import { diffReleases, FormatChangedError, parseRedfinTsv, rankMarkets, synthRelease, type MarketSnapshot } from '@/lib/markets';
 import { runMorning } from '@/lib/pipeline/run';
 import { DISTRESS_BASE, scoreLead } from '@/lib/pipeline/score';
@@ -48,7 +54,7 @@ async function handle(req: NextRequest, path: string[]) {
       tasks: tasks.filter((t) => !t.done).sort((x, y) => y.priority - x.priority).slice(0, 14),
       openTasks: tasks.filter((t) => !t.done).length,
       callQueue: tasks.filter((t) => t.type === 'va_call' && !t.done).length,
-      runs: runs.sort((x, y) => y.startedAt.localeCompare(x.startedAt)).slice(0, 12),
+      runs: runs.sort((x, y) => y.startedAt.localeCompare(x.startedAt)).slice(0, 24),
       modules: settings.modules,
       registry: registry.map((r) => ({ id: r.id, county: r.county, state: r.state, listType: r.listType, status: r.status, statusNote: r.statusNote })),
       hot: leads.filter((l) => l.status === 'hot' || l.status === 'under_contract' || l.appointment).map(leadRow),
@@ -296,6 +302,46 @@ async function handle(req: NextRequest, path: string[]) {
   if (a === 'reset' && method === 'POST') {
     await exclusive(() => resetStore());
     return ok({ ok: true });
+  }
+
+  // ---------- driving for dollars ----------
+  if (a === 'd4d' && method === 'GET') {
+    const county = req.nextUrl.searchParams.get('county') || 'Duval';
+    return ok({ recent: await d4dRecent(s), suggestions: await d4dSuggestions(s, county), observations: OBSERVATIONS });
+  }
+  if (a === 'd4d' && method === 'POST') {
+    if (!String(body.address ?? '').trim()) return bad('Address required');
+    if (body.photo && String(body.photo).length > 1_500_000) return bad('Photo too large');
+    return ok(await exclusive(() => submitD4D(s, { address: String(body.address).slice(0, 200), photo: body.photo, observations: (body.observations ?? []).slice(0, 8), notes: String(body.notes ?? '').slice(0, 300), spotter: String(body.spotter ?? 'Field').slice(0, 40) })));
+  }
+
+  // ---------- geo farming ----------
+  if (a === 'farming' && !b) return ok(await farmPlan(s));
+  if (a === 'farming' && b === 'schedule' && method === 'POST') return ok(await exclusive(() => scheduleMailDrop(s, String(body.zip))));
+
+  // ---------- digital ads ----------
+  if (a === 'ads' && !b && method === 'GET') return ok(await adsReport(s));
+  if (a === 'ads' && b === 'drafts') return ok(draftCreatives(req.nextUrl.searchParams.get('city') || 'Jacksonville', String(Date.now())));
+  if (a === 'ads' && b === 'check' && method === 'POST') return ok(checkAd(body));
+  if (a === 'ads' && !b && method === 'POST') return ok(await exclusive(() => saveCampaign(s, body)));
+
+  // ---------- 5-5-5 ----------
+  if (a === 'five' && method === 'GET') return ok(await fiveFive(s));
+  if (a === 'five' && method === 'POST') return ok(await exclusive(() => markActivity(s, String(body.id), { approved: body.approved, note: body.note })));
+
+  // ---------- market scout / rollout / reporting ----------
+  if (a === 'scout') {
+    const snaps = (await s.all<MarketSnapshot>('markets')).filter((x) => x.status === 'ok').sort((x, y) => x.releasedAt.localeCompare(y.releasedAt));
+    if (!snaps.length) return bad('No market data yet');
+    return ok(marketScout(snaps[snaps.length - 1].rows, snaps[snaps.length - 2]?.rows, await s.all<Lead>('leads')));
+  }
+  if (a === 'rollout' && !b) return ok(await rolloutBoard(s));
+  if (a === 'rollout' && b && method === 'POST') return ok(await setSignoff(s, b.toUpperCase(), !!body.signed));
+  if (a === 'insights') return ok({ speed: await speedToLead(s), ab: await abReport(s) });
+  if (a === 'statement') {
+    const settings = await getSettings(s);
+    const m = req.nextUrl.searchParams.get('month') || new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+    return ok(await splitStatement(s, m, settings.splitTiers?.length ? settings.splitTiers : undefined));
   }
 
   // ---------- VA call queue ----------

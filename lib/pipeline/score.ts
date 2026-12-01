@@ -10,13 +10,16 @@ export const DISTRESS_BASE: Record<ListType, number> = {
   probate: 22,
   code_violation: 18,
   eviction: 15,
+  vacant: 14, // driving for dollars: seen in person, owner unknown motivation
 };
 
 export function scoreLead(lead: Lead, settings: Settings, now = new Date().toISOString()): ScoreBreakdown {
   const parts: ScoreBreakdown['parts'] = [];
   const flags: string[] = [];
-  const lists = [...new Set(lead.signals.map((s) => s.listType))];
-  if (!lists.length) return { total: 0, parts, flags: ['no_signals'] };
+  // Closed signals (e.g. a dismissed foreclosure) no longer count.
+  const open = lead.signals.filter((s) => !s.closedReason);
+  const lists = [...new Set(open.map((s) => s.listType))];
+  if (!lists.length) return { total: 0, parts, flags: lead.signals.length ? ['all_signals_closed'] : ['no_signals'] };
 
   const top = lists.reduce((a, b) => (DISTRESS_BASE[a] >= DISTRESS_BASE[b] ? a : b));
   parts.push({ factor: 'Distress type', points: DISTRESS_BASE[top], note: top.replace('_', ' ') });
@@ -51,7 +54,7 @@ export function scoreLead(lead: Lead, settings: Settings, now = new Date().toISO
   if (!settings.buyBox.propertyTypes.includes(lead.propertyType)) flags.push('out_of_buy_box');
 
   // Urgency: deadlines motivate sellers.
-  const soonest = lead.signals
+  const soonest = open
     .filter((s) => s.saleDate)
     .map((s) => daysBetween(now, s.saleDate!))
     .filter((d) => d >= 0)
@@ -60,7 +63,7 @@ export function scoreLead(lead: Lead, settings: Settings, now = new Date().toISO
     const pts = soonest <= 30 ? 12 : soonest <= 60 ? 8 : 4;
     parts.push({ factor: 'Sale deadline', points: pts, note: `Auction/tax sale in ${Math.round(soonest)} days` });
   }
-  const freshest = Math.min(...lead.signals.map((s) => daysBetween(s.filingDate, now)));
+  const freshest = Math.min(...open.map((s) => daysBetween(s.filingDate, now)));
   if (freshest <= 7) parts.push({ factor: 'Fresh filing', points: 5, note: `${Math.round(freshest)} day(s) old` });
 
   if (lead.protectedRecord) flags.push('protected_record');

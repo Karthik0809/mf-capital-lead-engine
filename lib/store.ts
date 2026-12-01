@@ -24,7 +24,10 @@ export type Collection =
   | 'markets'
   | 'meta'
   | 'spend'
-  | 'outcomes';
+  | 'outcomes'
+  | 'farm'
+  | 'ads'
+  | 'activity';
 
 export interface Store {
   kind: 'memory' | 'postgres';

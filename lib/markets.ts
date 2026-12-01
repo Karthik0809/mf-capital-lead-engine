@@ -18,6 +18,8 @@ export interface MarketRow {
   propertyType: string;
   medianSalePrice: number;
   medianDom: number;
+  homesSold?: number;
+  inventory?: number;
 }
 
 export interface MarketSnapshot {
@@ -40,13 +42,18 @@ export function parseRedfinTsv(tsv: string): MarketRow[] {
   const missing = REQUIRED_COLUMNS.filter((c) => !header.includes(c));
   if (missing.length) throw new FormatChangedError(`Download format changed: missing column(s) ${missing.join(', ')}. Job stopped; last good data kept.`);
   const ix = Object.fromEntries(REQUIRED_COLUMNS.map((c) => [c, header.indexOf(c)])) as Record<(typeof REQUIRED_COLUMNS)[number], number>;
+  const soldIx = header.indexOf('HOMES_SOLD');
+  const invIx = header.indexOf('INVENTORY');
   const out: MarketRow[] = [];
   for (const line of lines.slice(1)) {
     const v = line.split('\t').map(unq);
     const price = Number(v[ix.MEDIAN_SALE_PRICE]);
     const dom = Number(v[ix.MEDIAN_DOM]);
     if (!Number.isFinite(price) || !Number.isFinite(dom)) continue;
-    out.push({ period: v[ix.PERIOD_BEGIN].slice(0, 7) + '-01', region: v[ix.REGION], state: v[ix.STATE_CODE], propertyType: v[ix.PROPERTY_TYPE], medianSalePrice: price, medianDom: dom });
+    out.push({
+      period: v[ix.PERIOD_BEGIN].slice(0, 7) + '-01', region: v[ix.REGION], state: v[ix.STATE_CODE], propertyType: v[ix.PROPERTY_TYPE], medianSalePrice: price, medianDom: dom,
+      homesSold: soldIx >= 0 ? Number(v[soldIx]) || undefined : undefined, inventory: invIx >= 0 ? Number(v[invIx]) || undefined : undefined,
+    });
   }
   return out;
 }

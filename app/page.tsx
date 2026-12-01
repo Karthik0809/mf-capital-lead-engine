@@ -1,5 +1,6 @@
 'use client';
 
+import { Car, Compass, Flag, FlaskConical, ListChecks, Map as MapIcon, Megaphone, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -10,6 +11,7 @@ type D = any;
 
 export default function Dashboard() {
   const { data, reload } = useApi<D>('/api/dashboard');
+  const ins = useApi<D>('/api/insights');
   const router = useRouter();
   const [running, setRunning] = useState(false);
   const [live, setLive] = useState(true);
@@ -39,7 +41,7 @@ export default function Dashboard() {
   const h = k.headline;
   const maxFunnel = Math.max(...k.funnel.map((f: D) => f.n));
   const rev = Object.entries(k.revenueByMonth as Record<string, number>).sort().slice(-6).map(([m, v]) => ({ k: new Date(m + '-15').toLocaleString('en-US', { month: 'short' }), v }));
-  const latestTrigger = data.runs[0]?.trigger;
+  const latestTrigger = data.runs.find((r: D) => !r.module.startsWith('Driving'))?.trigger;
   const runLogs = lastRun?.logs ?? data.runs.filter((r: D) => r.trigger === latestTrigger).slice().reverse();
 
   return (
@@ -112,6 +114,54 @@ export default function Dashboard() {
               <Link key={t.id} href={t.type === 'va_call' ? '/calls' : t.leadId?.startsWith('L-') ? `/leads/${t.leadId}` : t.type === 'records_request' ? '/sources' : '/leads'} className="row" style={{ alignItems: 'flex-start', padding: '6px 0', borderBottom: '1px dashed var(--line-2)' }}>
                 <Badge cls={t.type === 'approve_offer' ? 'b-ok' : t.type.includes('5min') ? 'b-hot' : t.type === 'va_call' ? 'b-teal' : 'b-warm'}>{label(t.type).replace('5min', '5-min')}</Badge>
                 <div style={{ flex: 1 }}><div className="small">{t.title}</div><div className="tiny muted">due {ago(t.due)}</div></div>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid g4" style={{ marginBottom: 16 }}>
+        <Card title={<span className="row"><Zap size={15} /> Speed to lead</span>} sub="Phase 1 checkpoint">
+          {!ins.data ? <Loading h={80} /> : (
+            <>
+              <div className="row" style={{ gap: 14 }}>
+                <Ring value={ins.data.speed.pct * 100} size={64} stroke={7} color={ins.data.speed.checkpointMet ? 'var(--ok)' : 'var(--warm)'} />
+                <div>
+                  <div className="b">{ins.data.speed.contactedWithin5m}/{ins.data.speed.metaLeads} Meta leads</div>
+                  <div className="small muted">contacted within 5 min (target 90%)</div>
+                  <div className="small" style={{ marginTop: 2 }}>AI first text: <b>{ins.data.speed.medianFirstTouchSec ?? '—'}s</b> median</div>
+                </div>
+              </div>
+              {ins.data.speed.queuedForQuietHours > 0 && <div className="tiny muted" style={{ marginTop: 6 }}>{ins.data.speed.queuedForQuietHours} first text(s) held for quiet hours</div>}
+            </>
+          )}
+        </Card>
+        <Card title={<span className="row"><FlaskConical size={15} /> A/B test</span>} sub="email subject lines">
+          {!ins.data ? <Loading h={80} /> : (
+            <>
+              {ins.data.ab.email.arms.map((a: D) => (
+                <div key={a.id} style={{ marginBottom: 6 }}>
+                  <div className="row between small"><span className="b">{a.id}{a.id === ins.data.ab.email.leader ? ' ★' : ''}</span><span className="mono">{a.replies}/{a.sent} · {pct(a.rate, 1)}</span></div>
+                  <div className="bar"><span style={{ width: `${Math.min(100, a.rate * 300)}%` }} /></div>
+                </div>
+              ))}
+              <div className="tiny muted">{ins.data.ab.email.verdict}</div>
+            </>
+          )}
+        </Card>
+        <Card title="Growth engines" sub="modules 9–13" className="span2">
+          <div className="grid g2" style={{ gap: 8 }}>
+            {[
+              { href: '/field', icon: Car, t: 'Driving for dollars', d: 'Photo + address → pipeline' },
+              { href: '/farming', icon: MapIcon, t: 'Geo farming', d: 'Farm ZIPs, mail drops, routes' },
+              { href: '/ads', icon: Megaphone, t: 'Digital ads', d: 'Housing-rule checks, cost / appt' },
+              { href: '/five', icon: ListChecks, t: '5-5-5 daily', d: 'Agents, buyers, warm leads' },
+              { href: '/scout', icon: Compass, t: 'Market Scout', d: 'Top 20 markets, state filter' },
+              { href: '/rollout', icon: Flag, t: 'State rollout', d: '4 waves, attorney sign-off' },
+            ].map((g) => (
+              <Link key={g.href} href={g.href} className="row" style={{ gap: 10, padding: '8px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--panel-2)' }}>
+                <span className="page-ico" style={{ width: 30, height: 30 }}><g.icon size={15} /></span>
+                <span><span className="b small">{g.t}</span><span className="tiny muted" style={{ display: 'block' }}>{g.d}</span></span>
               </Link>
             ))}
           </div>

@@ -1,7 +1,7 @@
 import type { ListType, ModuleSetting, Settings, SourceRegistryRow } from './types';
 import { daysAgo } from './util';
 
-const FL_OFFICES: Record<ListType, { office: string; reportType: string; method: SourceRegistryRow['retrievalMethod']; freq: SourceRegistryRow['frequency'] }> = {
+const FL_OFFICES: Record<Exclude<ListType, 'vacant'>, { office: string; reportType: string; method: SourceRegistryRow['retrievalMethod']; freq: SourceRegistryRow['frequency'] }> = {
   preforeclosure: { office: 'Clerk of Court: Official Records', reportType: 'LIS PENDENS (doc type LP)', method: 'vendor', freq: 'daily' },
   tax_delinquent: { office: 'Tax Collector', reportType: 'Unpaid tax roll / tax deed applications', method: 'bulk_download', freq: 'monthly' },
   code_violation: { office: 'City Code Enforcement', reportType: 'Open code cases', method: 'api', freq: 'daily' },
@@ -12,7 +12,7 @@ const FL_OFFICES: Record<ListType, { office: string; reportType: string; method:
 export function defaultRegistry(): SourceRegistryRow[] {
   const rows: SourceRegistryRow[] = [];
   for (const county of ['Duval', 'Hillsborough', 'Orange']) {
-    for (const lt of Object.keys(FL_OFFICES) as ListType[]) {
+    for (const lt of Object.keys(FL_OFFICES) as Exclude<ListType, 'vacant'>[]) {
       const o = FL_OFFICES[lt];
       const slug = county.toLowerCase();
       rows.push({
@@ -75,9 +75,9 @@ export const MODULES: Omit<ModuleSetting, 'enabled'>[] = [
   { id: 'm6', name: 'Outreach & nurturing', trigger: '8:00 AM onward', monthlyCost: 0 },
   { id: 'm7', name: 'Seller qualification (Agent 3)', trigger: 'Every inbound reply', monthlyCost: 0 },
   { id: 'm8', name: 'Underwriting & offer prep', trigger: 'Lead becomes HOT', monthlyCost: 0 },
-  { id: 'm9', name: 'Geo farming', trigger: 'Monthly', monthlyCost: 0 },
-  { id: 'm10', name: 'Digital ads', trigger: 'Campaign', monthlyCost: 0 },
-  { id: 'm11', name: 'Agent outreach (5-5-5)', trigger: 'Daily', monthlyCost: 0 },
+  { id: 'm9', name: 'Geo farming', trigger: 'Monthly mail drop', monthlyCost: 0 },
+  { id: 'm10', name: 'Digital ads', trigger: 'Campaign launch / daily delivery', monthlyCost: 0 },
+  { id: 'm11', name: 'Agent outreach (5-5-5)', trigger: 'Daily list at 8:00 AM', monthlyCost: 0 },
   { id: 'm12', name: 'Dispositions (Agent 4)', trigger: 'Offer approved', monthlyCost: 0 },
   { id: 'm13', name: 'Market Scout (Agent 1)', trigger: 'Daily check for Redfin release', monthlyCost: 0 },
   { id: 'm14', name: 'KPI tracking', trigger: 'Live', monthlyCost: 0 },
@@ -98,6 +98,8 @@ export function defaultSettings(): Settings {
     smsVariantCursor: 0,
     emailVariantCursor: 0,
     reedPhone: '(904) 555-0142',
-    modules: MODULES.map((m) => ({ ...m, enabled: ![ 'm9', 'm10', 'm11'].includes(m.id) })),
+    modules: MODULES.map((m) => ({ ...m, enabled: true })),
+    farmZipCount: 5,
+    attorneySignoff: {},
   };
 }

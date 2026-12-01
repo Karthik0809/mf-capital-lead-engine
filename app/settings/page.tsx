@@ -24,6 +24,8 @@ function CalibrationChart({ c }: { c: any }) {
   );
 }
 
+const MOD_LINK: Record<string, string> = { m1: '/sources', m2: '/sources', m3: '/leads', m4: '/sources', m5: '/compliance', m6: '/calls', m7: '/inbox', m8: '/deals', m9: '/farming', m10: '/ads', m11: '/five', m12: '/deals', m13: '/scout', m14: '/statement' };
+
 export default function Settings() {
   const { data, reload } = useApi<any>('/api/settings');
   const cal = useApi<any>('/api/calibration');
@@ -62,7 +64,7 @@ export default function Settings() {
           <table className="t">
             <thead><tr><th>#</th><th>Module</th><th>Trigger</th><th className="num">Spend this month</th><th>On</th></tr></thead>
             <tbody>{form.modules.map((m: any) => (
-              <tr key={m.id}><td className="mono tiny">{m.id}</td><td className="b small">{m.name}{m.id === 'm5' && <div className="tiny" style={{ color: 'var(--bad)', fontWeight: 400 }}>Fails closed when off</div>}{['m9', 'm10', 'm11'].includes(m.id) && <div className="tiny muted" style={{ fontWeight: 400 }}>Phase 5 (months 5–6): not in this prototype</div>}</td><td className="small muted">{m.trigger}</td><td className="num mono">{spendBy[m.id] ? money(spendBy[m.id]) : '—'}</td><td><Toggle on={m.enabled} onChange={(v) => toggle(m.id, v)} /></td></tr>
+              <tr key={m.id}><td className="mono tiny">{m.id}</td><td className="b small">{m.name}{m.id === 'm5' && <div className="tiny" style={{ color: 'var(--bad)', fontWeight: 400 }}>Fails closed when off</div>}{MOD_LINK[m.id] && <a href={MOD_LINK[m.id]} className="tiny" style={{ fontWeight: 400, color: 'var(--accent)', display: 'block' }}>open →</a>}</td><td className="small muted">{m.trigger}</td><td className="num mono">{spendBy[m.id] ? money(spendBy[m.id]) : '—'}</td><td><Toggle on={m.enabled} onChange={(v) => toggle(m.id, v)} /></td></tr>
             ))}</tbody>
           </table>
         </Card>

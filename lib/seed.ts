@@ -3,13 +3,15 @@
 // driven through the real qualification agent (nothing below is hand-written lead state).
 
 import { createMetaLead, handleInbound } from './agent/qualify';
+import { seedCampaigns } from './ads';
 import { approveOffer } from './dispositions';
+import { seedActivity } from './five';
 import { localTime } from './geo';
 import { synthRelease, parseRedfinTsv, type MarketSnapshot } from './markets';
 import { runMorning } from './pipeline/run';
 import { defaultRegistry, defaultSettings } from './registry';
 import type { Store } from './store';
-import type { Buyer, Deal, Lead, Task, Underwriting } from './types';
+import type { Buyer, Deal, Lead, Message, Task, Underwriting } from './types';
 import { daysAgo, rng } from './util';
 import type { Outcome } from './kpi';
 
@@ -84,6 +86,8 @@ export async function seedAll(s: Store) {
   const h = history();
   await s.putMany('deals', h.deals);
   await s.putMany('outcomes', h.outcomes);
+  await s.putMany('ads', seedCampaigns());
+  await s.putMany('activity', seedActivity());
 
   // Reed's calendar: a few existing commitments the booking logic must route around.
   const base = businessMoment();
@@ -99,6 +103,8 @@ export async function seedAll(s: Store) {
   await s.putMany('markets', [relA, relB]);
 
   // 7-day backfill of the real pipeline.
+  // Leads first found ~100 days ago: they reach the 90-day re-work today.
+  await runMorning(s, { day: new Date(Date.now() - 100 * 86400000).toISOString().slice(0, 10), trigger: 'backfill (100 days ago)' });
   for (let d = 6; d >= 1; d--) {
     const day = new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
     await runMorning(s, { day, trigger: `backfill ${day}` });
@@ -113,6 +119,32 @@ export async function seedAll(s: Store) {
   const say = async (leadId: string, lines: string[], channel: 'sms' | 'email' = 'sms') => {
     for (const l of lines) await handleInbound(s, leadId, l, { now: at(), channel });
   };
+
+  // Some owners reply to the county outreach (email): a real mix of interest, questions and opt-outs.
+  // Reply odds differ by subject line, so the A/B report has something to measure.
+  const msgs0 = await s.all<Message>('messages');
+  const firstEmail = new Map<string, Message>();
+  for (const m of msgs0.filter((x) => x.channel === 'email' && x.variant && x.status === 'sent')) if (!firstEmail.has(m.leadId)) firstEmail.set(m.leadId, m);
+  const replies = [
+    "Yes, I'd consider an offer. What would you pay?",
+    'Who is this and how did you get my email?',
+    'remove',
+    'Not interested, please take me off your list.',
+    "Maybe. The house needs a lot of work and I'm behind on taxes.",
+  ];
+  for (const [leadId, m] of firstEmail) {
+    const lead = await s.get<Lead>('leads', leadId);
+    if (!lead || lead.status !== 'in_outreach') continue;
+    const r = rng(`reply:${leadId}`);
+    if (r.next() > (m.variant === 'S1' ? 0.3 : 0.12)) continue;
+    await handleInbound(s, leadId, r.pick(replies), { now: at(), channel: 'email' });
+  }
+
+  // Driving for dollars: two houses spotted on yesterday's route.
+  const { d4dSuggestions, submitD4D } = await import('./pipeline/d4d');
+  for (const [i, sug] of (await d4dSuggestions(s, 'Duval', 2)).entries()) {
+    await submitD4D(s, { address: sug.address, observations: i ? ['Overgrown yard', 'Mail piling up'] : ['Vacant / boarded', 'Roof damage'], spotter: 'Chase', notes: 'Spotted on the Westside route' });
+  }
 
   const hot1 = await createMetaLead(s, at(), 'DENISE M CARTER');
   await say(hot1.lead.id, [

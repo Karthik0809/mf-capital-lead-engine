@@ -58,7 +58,16 @@ export interface Parcel {
   lastSaleDate: string;
   renovatedSale: boolean;
   distressProne: boolean;
+  lat: number;
+  lng: number;
 }
+
+// Approximate ZIP centroids for the pilot ZIPs (parcels are scattered around them).
+export const ZIP_CENTROIDS: Record<string, [number, number]> = {
+  '32205': [30.3166, -81.7211], '32207': [30.2905, -81.6396], '32208': [30.3925, -81.6829], '32210': [30.2669, -81.7473], '32244': [30.2215, -81.7533],
+  '33603': [27.9853, -82.4625], '33604': [28.0131, -82.4552], '33610': [27.9953, -82.3812], '33612': [28.0503, -82.4501], '33619': [27.9384, -82.3757],
+  '32805': [28.5303, -81.4053], '32808': [28.5785, -81.4398], '32811': [28.5132, -81.4529], '32822': [28.4920, -81.2898], '32839': [28.4887, -81.4022],
+};
 
 const g = globalThis as unknown as { __roll?: Parcel[] };
 
@@ -126,6 +135,8 @@ export function taxRoll(): Parcel[] {
         lastSaleDate: new Date(today - saleDaysAgo * 86400000).toISOString().slice(0, 10),
         renovatedSale,
         distressProne: r.chance(0.3),
+        lat: ZIP_CENTROIDS[zip][0] + (r.next() - 0.5) * 0.045,
+        lng: ZIP_CENTROIDS[zip][1] + (r.next() - 0.5) * 0.05,
       };
       if (!p.mailing.line) p.mailing.line = addressLine(p);
       out.push(p);
@@ -166,7 +177,7 @@ function messyOwner(p: Parcel, r: ReturnType<typeof rng>, listType: ListType): s
   return base;
 }
 
-const LIST_VOLUME: Record<ListType, number> = { preforeclosure: 4, tax_delinquent: 5, code_violation: 3, probate: 2, eviction: 2 };
+const LIST_VOLUME: Record<ListType, number> = { preforeclosure: 4, tax_delinquent: 5, code_violation: 3, probate: 2, eviction: 2, vacant: 0 };
 
 /** Pull one source's records for one calendar day. Same inputs => same records (idempotent). */
 export function pullFloridaSource(src: SourceRegistryRow, day: string): RawRecord[] {

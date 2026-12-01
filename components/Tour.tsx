@@ -36,6 +36,36 @@ const STEPS = [
     try: 'Open a script, then log “Left voicemail” or “Interested”.',
   },
   {
+    path: '/field',
+    title: 'Driving for dollars',
+    body: 'Spot a run-down or vacant house, snap a photo, and it goes straight into the pipeline: matched to its parcel, stacked with any county lists, scored, skip traced and checked by the gate, step by step.',
+    try: 'Pick a house "on today’s route", tick what you see, and add it.',
+  },
+  {
+    path: '/farming',
+    title: 'Geo farming',
+    body: 'Farm ZIPs are picked from lead scores, stacking and the Redfin metro rank. Each farm gets monthly mail, door hangers and a driving route. ZIP targeting runs through mail, never Meta ads.',
+    try: 'Click a ZIP on the map, then schedule its mail drop.',
+  },
+  {
+    path: '/ads',
+    title: 'Ads that follow housing rules',
+    body: 'Campaigns are ranked by cost per qualified appointment. The ad builder blocks anything Meta or Fair Housing rules forbid: ZIP targeting, age or gender targeting, lookalikes, or wording about who should live there.',
+    try: 'Switch Location to ZIP codes, or type “perfect for families”, and watch the checker.',
+  },
+  {
+    path: '/five',
+    title: 'The 5-5-5 habit',
+    body: 'Every day: 5 distressed MLS listings with a drafted offer, 5 agents, 5 cash buyers and 5 past or warm leads, with scripts. Progress and the streak are tracked.',
+    try: 'Approve an MLS offer and tick off a few contacts.',
+  },
+  {
+    path: '/scout',
+    title: 'Where to expand next',
+    body: 'The Market Scout ranks metros in all 20 states on population growth, price, investor activity, liquidity, distress supply and regulation, then applies the state compliance filter. The rollout board decides when a state can go live.',
+    try: 'Look at the emerging markets, then open State rollout.',
+  },
+  {
     path: '/deals',
     title: 'Reed approves every offer',
     body: 'Offer prep shows the after-repair value from nearby sales, repairs priced from what the seller said, and the maximum offer (ARV × 70% − repairs − fee), plus a novation option. Approving matches the deal to cash buyers and drafts a deal sheet that markets the contract, not the house.',
@@ -49,7 +79,7 @@ const STEPS = [
   },
 ];
 
-const KEY = 'bp_tour';
+const KEY = 'bp_tour_v2';
 let opener: (() => void) | null = null;
 export function openTour() {
   opener?.();

@@ -367,7 +367,7 @@ export async function inboundLeadForm(s: Store, leadId: string, phone: string, w
 }
 
 /** A brand-new inbound seller from a Meta lead form (no county record needed; Reed is Source Partner). */
-export async function createMetaLead(s: Store, when = new Date(), name?: string) {
+export async function createMetaLead(s: Store, when = new Date(), name?: string, campaignId = 'cmp_meta_jax') {
   const { taxRoll } = await import('../connectors/florida');
   const { leadFromParcel } = await import('../pipeline/match');
   const existing = new Set((await s.all<Lead>('leads')).map((l) => l.parcelId));
@@ -376,7 +376,7 @@ export async function createMetaLead(s: Store, when = new Date(), name?: string)
   const rand = name ? rng(`meta:${name}`).next : Math.random;
   const p = pool[Math.floor(rand() * pool.length)];
   const lead = leadFromParcel(p, { id: 'meta', sourceId: 'meta_lead_form', county: p.county, state: 'FL', listType: 'preforeclosure', pulledAt: when.toISOString(), caseNumber: '', filingDate: '', rawAddress: '', rawOwner: '' } as never, when.toISOString());
-  lead.firstTouch = { sourceId: 'meta_lead_form', listType: 'preforeclosure', at: when.toISOString(), channel: 'meta_ads', sourcePartner: 'Reed' };
+  lead.firstTouch = { sourceId: 'meta_lead_form', listType: 'preforeclosure', at: when.toISOString(), channel: 'meta_ads', sourcePartner: 'Reed', campaignId };
   if (name) lead.ownerName = name;
   lead.status = 'conversing';
   lead.score = { total: 0, parts: [{ factor: 'Inbound (Meta lead form)', points: 0, note: 'Scored by conversation, not by list' }], flags: ['inbound'] };

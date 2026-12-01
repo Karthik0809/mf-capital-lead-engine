@@ -83,7 +83,9 @@ export function signalFrom(rec: RawRecord): Signal {
           ? `${rec.violationType ?? 'Violation'} (${rec.status ?? 'OPEN'})`
           : rec.listType === 'probate'
             ? `PR: ${rec.personalRepresentative?.name ?? 'unknown'}`
-            : `Landlord filing vs tenant`;
+            : rec.listType === 'vacant'
+              ? `Spotted driving for dollars${rec.observations?.length ? `: ${rec.observations.join(', ')}` : ''}`
+              : `Landlord filing vs tenant`;
   return {
     listType: rec.listType,
     sourceId: rec.sourceId,
@@ -121,10 +123,12 @@ export function leadFromParcel(p: Parcel, rec: RawRecord, now: string): Lead {
     mailingAddress: `${p.mailing.line}, ${p.mailing.city}, ${p.mailing.st} ${p.mailing.zip}`,
     absentee: p.absentee,
     homestead: p.homestead,
+    lat: p.lat,
+    lng: p.lng,
     protectedRecord: p.protectedRecord,
     enriched: true,
     signals: [],
-    firstTouch: { sourceId: rec.sourceId, listType: rec.listType, at: now, channel: 'county_list', sourcePartner: 'Chase' },
+    firstTouch: { sourceId: rec.sourceId, listType: rec.listType, at: rec.pulledAt || now, channel: rec.sourceId === 'driving_for_dollars' ? 'driving_for_dollars' : 'county_list', sourcePartner: 'Chase' },
     status: 'new',
     createdAt: now,
     updatedAt: now,

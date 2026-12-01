@@ -81,8 +81,8 @@ export function Badge({ v, children, cls }: { v?: string; children?: ReactNode; 
   return <span className={`badge ${cls ?? STATUS_CLS[v ?? ''] ?? 'b-grey'}`}>{children ?? label(v)}</span>;
 }
 
-const LIST_CLS: Record<string, string> = { preforeclosure: 'b-hot', tax_delinquent: 'b-warm', code_violation: 'b-violet', probate: 'b-blue', eviction: 'b-cold' };
-const LIST_LBL: Record<string, string> = { preforeclosure: 'Pre-foreclosure', tax_delinquent: 'Tax delinquent', code_violation: 'Code violation', probate: 'Probate', eviction: 'Eviction' };
+const LIST_CLS: Record<string, string> = { preforeclosure: 'b-hot', tax_delinquent: 'b-warm', code_violation: 'b-violet', probate: 'b-blue', eviction: 'b-cold', vacant: 'b-teal' };
+const LIST_LBL: Record<string, string> = { preforeclosure: 'Pre-foreclosure', tax_delinquent: 'Tax delinquent', code_violation: 'Code violation', probate: 'Probate', eviction: 'Eviction', vacant: 'Spotted (D4D)' };
 export function ListBadge({ t }: { t: string }) {
   return <span className={`badge ${LIST_CLS[t] ?? 'b-grey'}`}>{LIST_LBL[t] ?? label(t)}</span>;
 }
@@ -133,13 +133,16 @@ export function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (v: 
   return <button className={`toggle ${on ? 'on' : ''}`} onClick={() => !disabled && onChange(!on)} aria-pressed={on} disabled={disabled} />;
 }
 
-export function PageHead({ title: t, sub, right, crumbs }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; crumbs?: ReactNode }) {
+export function PageHead({ title: t, sub, right, crumbs, icon }: { title: ReactNode; sub?: ReactNode; right?: ReactNode; crumbs?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="page-head">
-      <div>
-        {crumbs && <div className="crumbs">{crumbs}</div>}
-        <h1>{t}</h1>
-        {sub && <p>{sub}</p>}
+      <div className="head-row">
+        {icon && <div className="page-ico">{icon}</div>}
+        <div>
+          {crumbs && <div className="crumbs">{crumbs}</div>}
+          <h1>{t}</h1>
+          {sub && <p>{sub}</p>}
+        </div>
       </div>
       {right && <div className="row">{right}</div>}
     </div>

@@ -48,6 +48,23 @@ function Diagram() {
   );
 }
 
+const MODULES: [string, string, string, string][] = [
+  ['1', 'Data extraction', 'Registry-gated county pulls, live Chicago open data, raw copies with source and date', '/sources'],
+  ['2', 'Clean, dedupe, match', 'USPS standardization, parcel / address / fuzzy matching, list stacking', '/sources'],
+  ['3', 'Property score', 'Distress, stacking, equity, absentee, buy box, deadlines; timing by list', '/leads'],
+  ['4', 'Skip tracing', 'Score-ordered, daily spend cap, phone type, DNC scrub', '/sources'],
+  ['5', 'Compliance gate', 'Fails closed; consent, DNC, quiet hours, call caps, state flags', '/compliance'],
+  ['6', 'Outreach & nurturing', 'Email sequence, VA call queue, mail, consented SMS, follow-ups, 90-day re-work', '/calls'],
+  ['7', 'Seller qualification', 'AI agent: one question at a time, HOT rule, booking, safety stops', '/inbox'],
+  ['8', 'Underwriting', 'Weighted comps ARV, repairs from the seller’s words, MAO, novation', '/deals'],
+  ['9', 'Geo farming', 'Farm ZIPs, monthly mail drops, door hangers, driving routes', '/farming'],
+  ['10', 'Digital ads', 'Housing-ad rule checks, creative drafts, cost per qualified appointment', '/ads'],
+  ['11', 'Agent outreach (5-5-5)', 'Daily MLS offers, agents, cash buyers, warm leads, streak', '/five'],
+  ['12', 'Dispositions', 'Buyer matching, deal sheet that markets the contract, deposit, close', '/deals'],
+  ['13', 'Market Scout', 'Monthly top 20 + emerging + avoid, state filter; Redfin tracker', '/scout'],
+  ['14', 'KPI tracking', 'Cost per qualified appointment, speed to lead, A/B, split statement', '/statement'],
+];
+
 export default function System() {
   return (
     <>
@@ -73,7 +90,7 @@ export default function System() {
             <div><Badge cls="b-warm">simulated</Badge> Florida clerk / tax collector feeds and the DOR tax roll (deterministic generator in the real formats, with realistic messiness).</div>
             <div><Badge cls="b-warm">simulated</Badge> Skip-trace vendor + DNC scrub service, message delivery (nothing is actually texted, emailed or mailed).</div>
             <div><Badge cls="b-warm">simulated</Badge> Redfin release files (same TSV layout; real files can be pasted in).</div>
-            <div><Badge cls="b-grey">not built</Badge> Modules 9–11 (geo farming, ads, 5-5-5): Phase 5 in the roadmap.</div>
+            <div><Badge cls="b-warm">simulated</Badge> Ad delivery numbers, MLS listings for the 5-5-5, and the Census / investor inputs to the Market Scout (no ad accounts or MLS feed are connected).</div>
           </div>
         </Card>
         <Card title="Stack & checkpoints">
@@ -89,6 +106,15 @@ export default function System() {
           </div>
         </Card>
       </div>
+      <div style={{ height: 16 }} />
+      <Card title="All 14 modules" sub="from the plan · every one is live in this app" className="" bodyClass="">
+        <table className="t">
+          <thead><tr><th>#</th><th>Module</th><th>What it does here</th><th>Where</th></tr></thead>
+          <tbody>
+            {MODULES.map((m) => <tr key={m[0]}><td className="mono">{m[0]}</td><td className="b small">{m[1]}</td><td className="small">{m[2]}</td><td><a className="small" style={{ color: 'var(--accent)' }} href={m[3]}>{m[3]}</a></td></tr>)}
+          </tbody>
+        </table>
+      </Card>
     </>
   );
 }

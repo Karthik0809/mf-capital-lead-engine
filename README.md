@@ -4,7 +4,7 @@ A working, end-to-end prototype of the **MF Capital Ventures AI Automation & Dat
 
 County distress records → USPS-standardized match & list stacking → property score → skip trace (score-ordered, daily cap) → **compliance gate** → outreach → **AI seller qualification** → booking → underwriting (MAO) → Reed's approval → dispositions → KPIs.
 
-**Stack:** Next.js 15 · React 19 · TypeScript · Vercel. The domain engine in `lib/` is framework-free and unit-tested (68 tests).
+**Stack:** Next.js 15 · React 19 · TypeScript · Vercel. The domain engine in `lib/` is framework-free and unit-tested (88 tests).
 
 ---
 
@@ -22,6 +22,20 @@ The live demo is password-protected (the password is shared separately; only its
 6. **County data pipeline** (`/sources`): the registry refuses a source whose terms haven't been checked and flags request-only offices yellow. Click **Confirm terms** / **File arrived** and re-run.
 7. **Market tracker** (`/markets`): ranks metros by the median-of-3 rule. Click **Check for new release** to see revisions and rank moves, or **Simulate format change** to see the job stop and keep the last good data.
 8. **Modules & tuning** (`/settings`): turn module 5 off and every touch is blocked (it fails closed). The HOT-threshold recalibration curve is there too.
+
+## Growth modules (9–14)
+
+| Page | What it does |
+|---|---|
+| **Driving for dollars** (`/field`) | Phone-style form: photo (compressed in the browser) + address + what you see. The record is standardized, matched to its parcel, stacked, scored, skip traced (a person picked it, so it skips the score cutoff but respects the daily cap) and routed through the gate, with every step shown. |
+| **Geo farming** (`/farming`) | Ranks ZIPs on distress density, average lead score, stacking, deal history and the Redfin metro rank; top 5 become farms. Monthly postcards + door hangers with costs, a nearest-neighbour driving route on a schematic map, and one-click mail-drop scheduling. ZIP targeting runs through mail, never Meta. |
+| **Digital ads** (`/ads`) | Campaigns ranked by cost per qualified appointment. A live checker enforces housing-ad rules: Meta Special Ad Category, no ZIP/age/gender targeting, 15-mile minimum radius, no lookalikes, Fair Housing wording, honest sender. Rejected ads can't launch. Lead-form sellers are attributed to their campaign. |
+| **5-5-5 daily** (`/five`) | Every day: 5 distressed MLS listings with a comps-based offer (Reed approves), 5 agents, 5 cash buyers, 5 past or warm leads, scripts, streak and 14-day history. |
+| **Market Scout** (`/scout`) | Monthly ranking on the plan's weights (population 25, price 25, investor activity 20, liquidity 15, distress 10, regulation 5) with the state filter; top 20, top 5 emerging, markets to avoid, best ZIPs. |
+| **Split statement** (`/statement`) | Monthly Split Statement: fees by Source Partner, costs, net, trailing 3-month revenue against the tiers; printable. |
+| **State rollout** (`/rollout`) | Four waves; a state is live only with registry rows filled, 14 clean pull days and attorney sign-off. |
+| Keeping leads current | Weekly pre-foreclosure re-check (dismissed / reinstated cases stop outreach) and the 90-day re-work of every lead not under contract. |
+| Insights | Speed to lead (Phase 1 checkpoint: 90% of Meta leads contacted within 5 minutes) and the A/B report (two-proportion test before declaring a winner). |
 
 ## The non-obvious parts
 
@@ -46,14 +60,14 @@ Every module has an off switch, a run log and a cost meter (`/settings`, `/sourc
 - **Real:** City of Chicago *Building Violations* pulled live from the Socrata open-data API. All engine logic.
 - **Optional real:** Claude extraction when `ANTHROPIC_API_KEY` is set.
 - **Simulated (deterministic, in the real formats):** Florida clerk / tax collector feeds and the DOR tax roll, the skip-trace vendor + DNC scrub, Redfin release files (you can paste a real extract), and message delivery (nothing is actually sent).
-- **Not built:** modules 9–11 (geo farming, ads, 5-5-5), which are Phase 5 in the roadmap.
+- **Simulated:** ad delivery numbers, MLS listings for the 5-5-5, and the Census / investor-activity inputs to the Market Scout.
 
 ## Run locally
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # 68 unit and integration tests (node:test)
+npm test           # 88 unit and integration tests (node:test)
 npm run build
 ```
 
