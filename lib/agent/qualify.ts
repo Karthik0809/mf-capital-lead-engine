@@ -359,7 +359,9 @@ export async function inboundLeadForm(s: Store, leadId: string, phone: string, w
   const msg = await addMessage(s, {
     leadId, direction: 'outbound', channel: 'sms', author: 'ai_agent', at: new Date(when.getTime() + 1000).toISOString(),
     body: merge(`Hi [First Name], this is Reed with BrightPath Home Buyers. Thanks for reaching out about [Street Address]! ${QUESTIONS.isOwner.replace('Thanks for getting back to me! ', '')} Reply STOP to opt out.`, lead, settings),
-    status: d.allowed ? 'sent' : 'blocked', meta: { speedToLeadMs: 1000, gate: d.id },
+    // Like every agent reply, quiet hours only delay the first text (released at 8 AM local); other failures block it.
+    status: d.allowed ? 'sent' : d.checks.filter((c) => !c.pass).every((c) => c.rule.startsWith('Quiet hours')) ? 'queued' : 'blocked',
+    meta: { speedToLeadMs: 1000, gate: d.id, ...(!d.allowed ? { queuedReason: 'Quiet hours: releases at 8:00 AM recipient local time' } : {}) },
   });
   return { lead, message: msg, decision: d };
 }
