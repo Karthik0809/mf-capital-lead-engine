@@ -7,7 +7,7 @@ import type { QualAnswers } from '../types';
 import { SYSTEM, toAnswers } from './claude';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
-const g = globalThis as unknown as { __geminiDownUntil?: number; __geminiModel?: string; __geminiLast?: { at: string; model: string; ok: boolean; error?: string } };
+const g = globalThis as unknown as { __geminiDownUntil?: number; __geminiModel?: string; __geminiModels?: string[]; __geminiLast?: { at: string; model: string; ok: boolean; error?: string } };
 
 /** Health check for /api/llm/check: clears the breaker, runs one sample extraction, reports model and error (never the key). */
 export async function geminiCheck() {
@@ -35,39 +35,59 @@ mortgageBehind: boolean | null
 mortgageBalance: integer | null
 callbackTime: string | null ("HH:MM" 24h, optionally followed by " tomorrow")`;
 
-/** Pick the newest Flash model this key can call (model names change over time), unless GEMINI_MODEL is set. */
-async function model(key: string): Promise<string> {
-  if (process.env.GEMINI_MODEL) return process.env.GEMINI_MODEL;
-  if (g.__geminiModel) return g.__geminiModel;
-  try {
-    const r = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(8000) });
-    const j = (await r.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
-    const ver = (n: string) => Number(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
-    const flash = (j.models ?? [])
-      .filter((m) => m.supportedGenerationMethods?.includes('generateContent') && /gemini-[\d.]+-flash/.test(m.name) && !/lite|image|tts|live|audio|exp|preview|thinking/.test(m.name))
-      .sort((a, b) => ver(b.name) - ver(a.name));
-    g.__geminiModel = flash[0]?.name.replace(/^models\//, '') ?? 'gemini-2.5-flash';
-  } catch {
-    g.__geminiModel = 'gemini-2.5-flash';
+/** Flash models this key can call, newest first (names change over time); GEMINI_MODEL goes first if set. */
+async function models(key: string): Promise<string[]> {
+  if (!g.__geminiModels) {
+    let found: string[] = [];
+    try {
+      const r = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(8000) });
+      const j = (await r.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
+      const ver = (n: string) => Number(n.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+      found = (j.models ?? [])
+        .filter((m) => m.supportedGenerationMethods?.includes('generateContent') && /gemini-[\d.]+-flash/.test(m.name) && !/image|tts|live|audio|exp|preview|thinking/.test(m.name))
+        .sort((a, b) => ver(b.name) - ver(a.name) || Number(/lite/.test(a.name)) - Number(/lite/.test(b.name)))
+        .map((m) => m.name.replace(/^models\//, ''));
+    } catch {
+      /* fall through to the default */
+    }
+    g.__geminiModels = [...new Set([...found, 'gemini-2.5-flash'])];
   }
-  return g.__geminiModel;
+  return [...new Set([...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []), ...g.__geminiModels])];
 }
 
 export async function extractGemini(args: { question: string; message: string; address: string; history: string }): Promise<Partial<QualAnswers> | null> {
   const key = process.env.GEMINI_API_KEY;
   if (!key || !geminiEnabled()) return null;
   try {
-    const m = await model(key);
-    const res = await fetch(`${API}/models/${m}:generateContent`, {
-      method: 'POST',
-      headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: `${SYSTEM}\n\n${FIELDS}` }] },
-        contents: [{ role: 'user', parts: [{ text: `Property: ${args.address}\nConversation so far:\n${args.history}\n\nQuestion just asked: "${args.question}"\nSeller replied: "${args.message}"` }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0 },
-      }),
-    });
+    // Try up to 3 models: an overloaded (503), rate-limited (429) or retired (404) model falls through to the next.
+    let res: Response | undefined;
+    let m = '';
+    const errs: string[] = [];
+    for (const cand of (await models(key)).slice(0, 3)) {
+      m = cand;
+      res = await fetch(`${API}/models/${m}:generateContent`, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: `${SYSTEM}
+
+${FIELDS}` }] },
+          contents: [{ role: 'user', parts: [{ text: `Property: ${args.address}
+Conversation so far:
+${args.history}
+
+Question just asked: "${args.question}"
+Seller replied: "${args.message}"` }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+        }),
+      });
+      if (res.ok || ![404, 429, 500, 503].includes(res.status)) break;
+      errs.push(`${m} ${res.status}`);
+    }
+    g.__geminiModel = m;
+    if (!res) throw new Error('Gemini: no model to call');
+    if (!res.ok && errs.length) throw new Error(`Gemini unavailable: ${errs.join(', ')}`);
     if (!res.ok) throw new Error(`Gemini ${res.status} (${m}): ${(await res.text()).slice(0, 200)}`);
     const j = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[]; promptFeedback?: { blockReason?: string } };
     // Skip "thought" parts some models return before the answer.

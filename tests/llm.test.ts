@@ -35,6 +35,26 @@ describe('model extraction (optional)', () => {
     }
   });
 
+  it('an overloaded Gemini model (503) falls through to the next model', async () => {
+    const realFetch = globalThis.fetch;
+    const tried: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      tried.push(String(url));
+      if (tried.length === 1) return new Response('{"error":{"code":503}}', { status: 503 });
+      const body = { askingPrice: 120000, conditionItems: [] };
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const r = await extractLLM(args);
+      assert.equal(r?.by, 'gemini');
+      assert.equal(r?.answers.askingPrice, 120000);
+      assert.match(tried[0], /gemini-test-flash/);
+      assert.equal(tried.length, 2);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   it('a Gemini failure falls back to rules and pauses further calls', async () => {
     const realFetch = globalThis.fetch;
     globalThis.fetch = (async () => new Response('quota exceeded', { status: 429 })) as typeof fetch;
