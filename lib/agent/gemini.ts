@@ -7,7 +7,14 @@ import type { QualAnswers } from '../types';
 import { SYSTEM, toAnswers } from './claude';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta';
-const g = globalThis as unknown as { __geminiDownUntil?: number; __geminiModel?: string };
+const g = globalThis as unknown as { __geminiDownUntil?: number; __geminiModel?: string; __geminiLast?: { at: string; model: string; ok: boolean; error?: string } };
+
+/** Health check for /api/llm/check: clears the breaker, runs one sample extraction, reports model and error (never the key). */
+export async function geminiCheck() {
+  g.__geminiDownUntil = 0;
+  const r = await extractGemini({ question: 'Do you have a number in mind?', message: "We'd take 150k. We owe about 80k and we're behind.", address: '1 MAIN ST', history: '' });
+  return { configured: !!process.env.GEMINI_API_KEY, model: g.__geminiModel ?? process.env.GEMINI_MODEL ?? null, ok: !!r, sample: r, last: g.__geminiLast ?? null };
+}
 
 export function geminiEnabled() {
   return !!process.env.GEMINI_API_KEY && !(g.__geminiDownUntil && g.__geminiDownUntil > Date.now());
@@ -61,13 +68,18 @@ export async function extractGemini(args: { question: string; message: string; a
         generationConfig: { responseMimeType: 'application/json', temperature: 0 },
       }),
     });
-    if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 160)}`);
-    const j = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    const text = j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-    if (!text) return null;
-    return toAnswers(JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')), args.message);
+    if (!res.ok) throw new Error(`Gemini ${res.status} (${m}): ${(await res.text()).slice(0, 200)}`);
+    const j = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[]; promptFeedback?: { blockReason?: string } };
+    // Skip "thought" parts some models return before the answer.
+    const text = j.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
+    if (!text) throw new Error(`Gemini returned no text (${m}, finishReason=${j.candidates?.[0]?.finishReason ?? 'none'}, block=${j.promptFeedback?.blockReason ?? 'none'})`);
+    const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
+    const out = toAnswers(JSON.parse(json), args.message);
+    g.__geminiLast = { at: new Date().toISOString(), model: m, ok: true };
+    return out;
   } catch (e) {
     g.__geminiDownUntil = Date.now() + 5 * 60000;
+    g.__geminiLast = { at: new Date().toISOString(), model: g.__geminiModel ?? process.env.GEMINI_MODEL ?? '?', ok: false, error: (e as Error).message.slice(0, 300) };
     console.error('Gemini extraction failed, falling back to rules for 5 min:', (e as Error).message);
     return null;
   }

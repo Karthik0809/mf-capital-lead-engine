@@ -340,6 +340,10 @@ async function handle(req: NextRequest, path: string[]) {
   }
   if (a === 'rollout' && !b) return ok(await rolloutBoard(s));
   if (a === 'rollout' && b && method === 'POST') return ok(await setSignoff(s, b.toUpperCase(), !!body.signed));
+  if (a === 'llm' && b === 'check') {
+    const { geminiCheck } = await import('@/lib/agent/gemini');
+    return ok({ provider: llmProvider(), gemini: await geminiCheck() });
+  }
   if (a === 'insights') return ok({ speed: await speedToLead(s), ab: await abReport(s) });
   if (a === 'statement') {
     const settings = await getSettings(s);
