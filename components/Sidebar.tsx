@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  Car, Compass, DatabaseZap, FileText, Flag, Handshake, LayoutDashboard, ListChecks, LogOut, Map, Megaphone, MessagesSquare,
+  Car, Clapperboard, Compass, DatabaseZap, FileText, Flag, Handshake, LayoutDashboard, ListChecks, LogOut, Map, Megaphone, MessagesSquare,
   PhoneCall, PlayCircle, Rows3, ShieldCheck, SlidersHorizontal, TrendingUp, Workflow, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -51,6 +51,7 @@ const NAV: { sec: string; items: Item[] }[] = [
     items: [
       { href: '/settings', icon: SlidersHorizontal, label: 'Modules & tuning' },
       { href: '/system', icon: Workflow, label: 'How it works' },
+      { href: '/demo', icon: Clapperboard, label: 'Demo video' },
     ],
   },
 ];
@@ -102,6 +103,7 @@ export function Sidebar() {
       </nav>
       <div className="side-foot">
         <button className="side-btn" onClick={openTour}><PlayCircle size={14} /> Guided tour</button>
+        <Link href="/demo" className="side-btn" style={{ marginTop: 6, textDecoration: 'none' }}><Clapperboard size={14} /> Watch the demo (6:45)</Link>
         <div style={{ marginTop: 8 }}>Pilot: <b>FL · Duval, Hillsborough, Orange</b></div>
         <div>Live feed: <b>Chicago open data</b></div>
         {p.gate && <button className="side-link" onClick={signOut}><LogOut size={11} /> Sign out</button>}

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { AUTH_COOKIE, gateEnabled, verifyToken } from './lib/auth';
 
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:mp4|jpg)$).*)'] };
 
 export async function middleware(req: NextRequest) {
   if (!gateEnabled()) return NextResponse.next();
