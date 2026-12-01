@@ -81,7 +81,8 @@ export default function Settings() {
           </div>
           <button className="btn teal" style={{ marginTop: 12 }} onClick={save}>Save</button>
           <div className="divider" />
-          <div className="small">Answer extractor: {data.claude ? <Badge cls="b-ok">Claude (claude-opus-5-5)</Badge> : <Badge cls="b-grey">rule-based (set ANTHROPIC_API_KEY for Claude)</Badge>}</div>
+          <div className="small">Answer extractor: {data.llm === 'claude' ? <Badge cls="b-ok">Claude (claude-opus-5-5)</Badge> : data.llm === 'gemini' ? <Badge cls="b-ok">Gemini (free tier)</Badge> : <Badge cls="b-grey">deterministic rules</Badge>}</div>
+          <div className="tiny muted" style={{ marginTop: 4 }}>Add GEMINI_API_KEY (free from Google AI Studio) or ANTHROPIC_API_KEY to let a model extract answers. Opt-out and escalation stay rule-based either way.</div>
           <div className="small" style={{ marginTop: 6 }}>Storage: <Badge cls={data.storage === 'supabase' ? 'b-ok' : 'b-blue'}>{data.storage}</Badge></div>
         </Card>
       </div>

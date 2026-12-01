@@ -27,7 +27,7 @@ const SCHEMA = {
   required: ['isOwner', 'reason', 'motivationGroup', 'timelineDays', 'conditionItems', 'conditionLevel', 'occupancy', 'askingPrice', 'askingPriceDeclined', 'hasMortgage', 'mortgageBehind', 'mortgageBalance', 'callbackTime'],
 } as const;
 
-const SYSTEM = `You extract facts from a home seller's text message for a real estate acquisitions team.
+export const SYSTEM = `You extract facts from a home seller's text message for a real estate acquisitions team.
 Only fill a field when the message (or the question it answers) clearly supports it; otherwise null.
 Motivation groups: condition_burden (repairs, vacant, problem tenants, inherited house they don't want),
 financial_pressure (behind on mortgage, back taxes, liens, can't afford upkeep), life_change (divorce, death, job move, health, downsizing),
@@ -61,28 +61,33 @@ export async function extractClaude(args: { question: string; message: string; a
     if (res.stop_reason === 'refusal') return null;
     const text = res.content?.find((b: { type: string }) => b.type === 'text')?.text;
     if (!text) return null;
-    const j = JSON.parse(text);
-    const out: Partial<QualAnswers> = {};
-    if (j.isOwner) out.isOwner = j.isOwner;
-    if (j.reason) {
-      out.reason = j.reason;
-      out.motivationGroup = j.motivationGroup ?? 'unclear';
-    }
-    if (j.timelineDays != null) {
-      out.timelineDays = j.timelineDays;
-      out.timelineText = args.message;
-    }
-    if (j.conditionLevel) out.condition = { items: j.conditionItems ?? [], level: j.conditionLevel, text: args.message };
-    if (j.occupancy) out.occupancy = j.occupancy;
-    if (j.askingPrice != null) out.askingPrice = j.askingPrice;
-    else if (j.askingPriceDeclined) out.askingPrice = null;
-    if (j.hasMortgage != null) out.mortgage = { hasMortgage: j.hasMortgage, behind: j.mortgageBehind ?? undefined, balance: j.mortgageBalance ?? undefined, text: args.message };
-    if (j.callbackTime) out.callbackTime = j.callbackTime;
-    return out;
+    return toAnswers(JSON.parse(text), args.message);
   } catch (e) {
     // Circuit breaker: one failure pauses Claude calls for 5 minutes so the agent never stalls.
     breaker.__claudeDownUntil = Date.now() + 5 * 60000;
     console.error('Claude extraction failed, falling back to rules for 5 min:', (e as Error).message);
     return null;
   }
+}
+
+/** Shared by every model provider: map the extracted JSON onto the agent's answer shape. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function toAnswers(j: any, message: string): Partial<QualAnswers> {
+  const out: Partial<QualAnswers> = {};
+  if (j.isOwner) out.isOwner = j.isOwner;
+  if (j.reason) {
+    out.reason = j.reason;
+    out.motivationGroup = j.motivationGroup ?? 'unclear';
+  }
+  if (j.timelineDays != null) {
+    out.timelineDays = j.timelineDays;
+    out.timelineText = message;
+  }
+  if (j.conditionLevel) out.condition = { items: j.conditionItems ?? [], level: j.conditionLevel, text: message };
+  if (j.occupancy) out.occupancy = j.occupancy;
+  if (j.askingPrice != null) out.askingPrice = j.askingPrice;
+  else if (j.askingPriceDeclined) out.askingPrice = null;
+  if (j.hasMortgage != null) out.mortgage = { hasMortgage: j.hasMortgage, behind: j.mortgageBehind ?? undefined, balance: j.mortgageBalance ?? undefined, text: message };
+  if (j.callbackTime) out.callbackTime = j.callbackTime;
+  return out;
 }

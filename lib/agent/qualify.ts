@@ -10,7 +10,7 @@ import type { Store } from '../store';
 import { firstName, merge } from '../templates';
 import type { Lead, Message, QualAnswers, Qualification, Settings, Task } from '../types';
 import { money, rng } from '../util';
-import { claudeEnabled, extractClaude } from './claude';
+import { extractLLM, llmProvider, type Extractor } from './llm';
 import { detectIntent, extractRules, STEP_KEYS, type StepKey } from './nlu';
 
 export const QUESTIONS: Record<StepKey, string> = {
@@ -144,7 +144,7 @@ export interface InboundResult {
   lead: Lead;
   intent: string;
   extracted: Partial<QualAnswers>;
-  extractor: 'claude' | 'rules';
+  extractor: Extractor;
 }
 
 export async function handleInbound(s: Store, leadId: string, text: string, opts: { channel?: 'sms' | 'email'; now?: Date } = {}): Promise<InboundResult> {
@@ -228,13 +228,13 @@ export async function handleInbound(s: Store, leadId: string, text: string, opts
   // ---- Extract answers ----------------------------------------------------
   const rules = extractRules(text, step, now);
   let extracted: Partial<QualAnswers> = rules;
-  let extractor: 'claude' | 'rules' = 'rules';
-  if (claudeEnabled()) {
+  let extractor: Extractor = 'rules';
+  if (llmProvider() !== 'rules') {
     const history = msgs.slice(-8).map((m) => `${m.direction === 'inbound' ? 'Seller' : 'Us'}: ${m.body.slice(0, 200)}`).join('\n');
-    const c = await extractClaude({ question: merge(QUESTIONS[step], lead, settings), message: text, address: lead.address, history });
+    const c = await extractLLM({ question: merge(QUESTIONS[step], lead, settings), message: text, address: lead.address, history });
     if (c) {
-      extracted = { ...rules, ...c };
-      extractor = 'claude';
+      extracted = { ...rules, ...c.answers };
+      extractor = c.by;
     }
   }
   const a = q.answers;

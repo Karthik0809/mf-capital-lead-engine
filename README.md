@@ -4,13 +4,13 @@ A working, end-to-end prototype of the **MF Capital Ventures AI Automation & Dat
 
 County distress records → USPS-standardized match & list stacking → property score → skip trace (score-ordered, daily cap) → **compliance gate** → outreach → **AI seller qualification** → booking → underwriting (MAO) → Reed's approval → dispositions → KPIs.
 
-**Stack:** Next.js 15 · React 19 · TypeScript · Vercel. The domain engine in `lib/` is framework-free and unit-tested (88 tests).
+**Stack:** Next.js 15 · React 19 · TypeScript · Vercel. The domain engine in `lib/` is framework-free and unit-tested (91 tests).
 
 ---
 
 ## Access
 
-The live demo is password-protected (the password is shared separately; only its SHA-256 hash is stored, in the database). A **Guided tour** opens on first visit and can be reopened from the sidebar.
+The live demo is open: no login. A **Guided tour** opens on first visit and can be reopened from the sidebar. (An optional password gate exists: set `DEMO_PASSWORD_GATE=on`.)
 
 ## What to try (5 minutes)
 
@@ -67,13 +67,13 @@ Every module has an off switch, a run log and a cost meter (`/settings`, `/sourc
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # 88 unit and integration tests (node:test)
+npm test           # 91 unit and integration tests (node:test)
 npm run build
 ```
 
 Environment (all optional, see `.env.example`):
 
-- `ANTHROPIC_API_KEY`: enables Claude structured extraction in the seller agent.
+- `GEMINI_API_KEY` (free tier from Google AI Studio) or `ANTHROPIC_API_KEY`: lets a model extract the seller's answers into structured fields. Without either, the deterministic extractor does it. Opt-out and escalation are always rule-based, and any model failure falls back to the rules (5-minute circuit breaker).
 - `SUPABASE_URL`, `SUPABASE_KEY`, `STORE_SECRET`: durable storage on Supabase Postgres (schema in `supabase/schema.sql`). The app keeps a fast in-memory working copy: a cold start loads everything in one call (~0.5 s), every request checks a version counter and reloads only if another server instance wrote, and every action saves just the changed records in bulk (~100 ms). The `docs` table isn't reachable through Supabase's public API; reads and writes go only through `SECURITY DEFINER` functions that check the server-only `STORE_SECRET`. Without these variables, the app falls back to an in-memory store that seeds itself on boot.
 
 The live deployment runs with Supabase storage, so demo changes persist across restarts and instances. **Reset demo data** in *Modules & tuning* wipes and reseeds it.

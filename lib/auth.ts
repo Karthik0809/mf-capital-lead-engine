@@ -28,5 +28,6 @@ export async function verifyToken(token: string | undefined, secret: string): Pr
 
 /** The gate is on whenever the app runs with database credentials (i.e. the shared deployment). */
 export function gateEnabled() {
-  return !!(process.env.STORE_SECRET && process.env.SUPABASE_URL && process.env.SUPABASE_KEY);
+  // Opt-in: set DEMO_PASSWORD_GATE=on (with the database configured) to require the demo password.
+  return process.env.DEMO_PASSWORD_GATE === 'on' && !!(process.env.STORE_SECRET && process.env.SUPABASE_URL && process.env.SUPABASE_KEY);
 }

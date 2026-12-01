@@ -131,7 +131,7 @@ export interface Qualification {
   parts: { factor: string; points: number; max: number; note: string }[];
   classification: 'HOT' | 'WARM' | 'COLD' | 'DO_NOT_CONTACT' | 'PENDING';
   overrides: string[];
-  extractor: 'claude' | 'rules';
+  extractor: 'claude' | 'gemini' | 'rules';
   summary?: string;
 }
 

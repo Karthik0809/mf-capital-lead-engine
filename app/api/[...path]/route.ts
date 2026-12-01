@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { claudeEnabled } from '@/lib/agent/claude';
+import { llmProvider } from '@/lib/agent/llm';
+import { gateEnabled } from '@/lib/auth';
 import { createMetaLead, handleInbound, optOut, QUESTIONS } from '@/lib/agent/qualify';
 import { callQueue, logCall, OUTCOMES } from '@/lib/calls';
 import { evaluateGate } from '@/lib/compliance';
@@ -59,7 +60,9 @@ async function handle(req: NextRequest, path: string[]) {
       registry: registry.map((r) => ({ id: r.id, county: r.county, state: r.state, listType: r.listType, status: r.status, statusNote: r.statusNote })),
       hot: leads.filter((l) => l.status === 'hot' || l.status === 'under_contract' || l.appointment).map(leadRow),
       topQueue: leads.filter((l) => l.status === 'in_outreach').sort((x, y) => (y.score?.total ?? 0) - (x.score?.total ?? 0)).slice(0, 6).map(leadRow),
-      claude: claudeEnabled(),
+      claude: llmProvider() !== 'rules',
+      llm: llmProvider(),
+      gate: gateEnabled(),
       storage: s.kind === 'postgres' ? 'supabase' : 'memory',
     });
   }
@@ -280,7 +283,7 @@ async function handle(req: NextRequest, path: string[]) {
       return ok(next);
     }
     const spend = await s.all<{ id: string; month: string; module: string; amount: number; events: number }>('spend');
-    return ok({ settings, spend, distressBase: DISTRESS_BASE, claude: claudeEnabled(), storage: s.kind === 'postgres' ? 'supabase' : 'memory' });
+    return ok({ settings, spend, distressBase: DISTRESS_BASE, claude: llmProvider() !== 'rules', llm: llmProvider(), storage: s.kind === 'postgres' ? 'supabase' : 'memory' });
   }
   if (a === 'calibration') {
     const settings = await getSettings(s);

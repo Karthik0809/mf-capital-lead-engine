@@ -55,7 +55,7 @@ const NAV: { sec: string; items: Item[] }[] = [
   },
 ];
 
-type Pills = { hot?: number; offers?: number; calls?: number };
+type Pills = { hot?: number; offers?: number; calls?: number; gate?: boolean };
 
 export function Sidebar() {
   const path = usePathname();
@@ -64,7 +64,7 @@ export function Sidebar() {
     if (path === '/login') return;
     fetch('/api/dashboard')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setP({ hot: d.kpis?.headline?.hotLeads, offers: d.tasks?.filter((t: { type: string }) => t.type === 'approve_offer').length, calls: d.callQueue }))
+      .then((d) => d && setP({ hot: d.kpis?.headline?.hotLeads, offers: d.tasks?.filter((t: { type: string }) => t.type === 'approve_offer').length, calls: d.callQueue, gate: d.gate }))
       .catch(() => {});
   }, [path]);
   if (path === '/login') return null;
@@ -104,7 +104,7 @@ export function Sidebar() {
         <button className="side-btn" onClick={openTour}><PlayCircle size={14} /> Guided tour</button>
         <div style={{ marginTop: 8 }}>Pilot: <b>FL · Duval, Hillsborough, Orange</b></div>
         <div>Live feed: <b>Chicago open data</b></div>
-        <button className="side-link" onClick={signOut}><LogOut size={11} /> Sign out</button>
+        {p.gate && <button className="side-link" onClick={signOut}><LogOut size={11} /> Sign out</button>}
       </div>
     </aside>
   );
