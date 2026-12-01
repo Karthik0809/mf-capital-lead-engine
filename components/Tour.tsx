@@ -91,6 +91,8 @@ export function Tour() {
   useEffect(() => {
     opener = () => setStep(0);
     const saved = localStorage.getItem(KEY);
+    // Don't pop the tour over the demo video; it still opens from the sidebar button.
+    if (location.pathname === '/demo') return () => { opener = null; };
     if (saved === null) setStep(0);
     else if (saved !== 'done') setStep(Number(saved) || 0);
     return () => {
