@@ -73,21 +73,14 @@ export async function extractGemini(args: { question: string; message: string; a
       try {
         res = await fetch(`${API}/models/${m}:generateContent`, {
           method: 'POST',
-        headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(Math.min(10000, deadline - Date.now())),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: `${SYSTEM}
-
-${FIELDS}` }] },
-          contents: [{ role: 'user', parts: [{ text: `Property: ${args.address}
-Conversation so far:
-${args.history}
-
-Question just asked: "${args.question}"
-Seller replied: "${args.message}"` }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0 },
-        }),
-      });
+          headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(Math.min(10000, deadline - Date.now())),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: `${SYSTEM}\n\n${FIELDS}` }] },
+            contents: [{ role: 'user', parts: [{ text: `Property: ${args.address}\nConversation so far:\n${args.history}\n\nQuestion just asked: "${args.question}"\nSeller replied: "${args.message}"` }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0 },
+          }),
+        });
       } catch {
         errs.push(`${m} timeout`);
         continue;
