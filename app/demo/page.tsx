@@ -49,7 +49,7 @@ export default function DemoPage() {
       <PageHead
         icon={<Clapperboard size={19} />}
         title="Demo video"
-        sub="A 6:45 walkthrough of the whole system, narrated by an AI voice with captions burned in. Everything shown is this live app: jump to a chapter, then open that page to try it yourself."
+        sub="A walkthrough of the whole system, narrated by an AI voice with captions burned in. Everything shown is this live app: jump to a chapter, then open that page to try it yourself."
       />
       <Card>
         <video

@@ -103,7 +103,7 @@ export function Sidebar() {
       </nav>
       <div className="side-foot">
         <button className="side-btn" onClick={openTour}><PlayCircle size={14} /> Guided tour</button>
-        <Link href="/demo" className="side-btn" style={{ marginTop: 6, textDecoration: 'none' }}><Clapperboard size={14} /> Watch the demo (6:45)</Link>
+        <Link href="/demo" className="side-btn" style={{ marginTop: 6, textDecoration: 'none' }}><Clapperboard size={14} /> Watch the demo</Link>
         <div style={{ marginTop: 8 }}>Pilot: <b>FL · Duval, Hillsborough, Orange</b></div>
         <div>Live feed: <b>Chicago open data</b></div>
         {p.gate && <button className="side-link" onClick={signOut}><LogOut size={11} /> Sign out</button>}

@@ -10,7 +10,7 @@ County distress records → USPS-standardized match & list stacking → property
 
 ## Access
 
-The live demo is open: no login. A **6:45 narrated demo video** is on the site at `/demo`, with chapters you can jump to. A **Guided tour** opens on first visit and can be reopened from the sidebar. (An optional password gate exists: set `DEMO_PASSWORD_GATE=on`.)
+The live demo is open: no login. A **narrated demo video** is on the site at `/demo`, with chapters you can jump to. A **Guided tour** opens on first visit and can be reopened from the sidebar. (An optional password gate exists: set `DEMO_PASSWORD_GATE=on`.)
 
 ## What to try (5 minutes)
 
