@@ -50,7 +50,8 @@ async function models(key: string): Promise<string[]> {
     } catch {
       /* fall through to the default */
     }
-    g.__geminiModels = [...new Set([...found, 'gemini-2.5-flash'])];
+    const full = found.filter((n) => !/lite/.test(n));
+    g.__geminiModels = [...new Set([...full.slice(0, 2), 'gemini-2.5-flash', ...full.slice(2), ...found])];
   }
   return [...new Set([...(process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL] : []), ...g.__geminiModels])];
 }
@@ -59,16 +60,21 @@ export async function extractGemini(args: { question: string; message: string; a
   const key = process.env.GEMINI_API_KEY;
   if (!key || !geminiEnabled()) return null;
   try {
-    // Try up to 3 models: an overloaded (503), rate-limited (429) or retired (404) model falls through to the next.
+    // Try models in turn within ~25 s: an overloaded (503), rate-limited (429), retired (404) or slow model falls
+    // through to the next one. The free tier often sheds load on the newest model while older ones still answer.
     let res: Response | undefined;
     let m = '';
     const errs: string[] = [];
-    for (const cand of (await models(key)).slice(0, 3)) {
+    const deadline = Date.now() + 25000;
+    for (const cand of await models(key)) {
+      if (Date.now() > deadline - 3000) break;
       m = cand;
-      res = await fetch(`${API}/models/${m}:generateContent`, {
-        method: 'POST',
+      res = undefined;
+      try {
+        res = await fetch(`${API}/models/${m}:generateContent`, {
+          method: 'POST',
         headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(Math.min(10000, deadline - Date.now())),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: `${SYSTEM}
 
@@ -82,12 +88,15 @@ Seller replied: "${args.message}"` }] }],
           generationConfig: { responseMimeType: 'application/json', temperature: 0 },
         }),
       });
+      } catch {
+        errs.push(`${m} timeout`);
+        continue;
+      }
       if (res.ok || ![404, 429, 500, 503].includes(res.status)) break;
       errs.push(`${m} ${res.status}`);
     }
     g.__geminiModel = m;
-    if (!res) throw new Error('Gemini: no model to call');
-    if (!res.ok && errs.length) throw new Error(`Gemini unavailable: ${errs.join(', ')}`);
+    if (!res || (!res.ok && errs.length)) throw new Error(`Gemini unavailable: ${errs.join(', ')}`);
     if (!res.ok) throw new Error(`Gemini ${res.status} (${m}): ${(await res.text()).slice(0, 200)}`);
     const j = (await res.json()) as { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[]; promptFeedback?: { blockReason?: string } };
     // Skip "thought" parts some models return before the answer.
